@@ -90,11 +90,178 @@ UdfDirNext(PUDF_VOL Vol, PUDF_INODE Dir, ULONGLONG Cookie, PUDF_DIRENT Ent)
     return UDF_NO_MORE;
 }
 
+
+/* ---- the name index of a large directory --------------------------------------------------
+ * Finding a name, or room for a new entry, reads the whole directory: creating N files in one
+ * directory costs N^2 entry reads (10000 files took 37 s on the engine alone). A directory
+ * larger than DIX_MIN gets, at its first lookup, an index in memory: the entries' offsets by
+ * the hash of their names, and the deleted entries that can take a new one. Only PutFid and
+ * DeleteFid change entries; they keep the index and its version in step with DirVersion, so
+ * an index whose version differs is out of date and built again, never trusted. A hit is
+ * checked against the entry on the disk; a miss is final. */
+#define DIX_MIN         4096            /* bytes of entries: smaller directories are read */
+#define DIX_EMPTY       0xFFFFFFFFUL
+#define DIX_GONE        0xFFFFFFFEUL
+
+typedef struct {
+    ULONG Hash;
+    ULONG Off;                          /* DIX_EMPTY, DIX_GONE or the entry's offset */
+} DIX_SLOT;
+
+typedef struct {
+    ULONG     Version;                  /* Dir->DirVersion it describes */
+    ULONG     Cap, Used;                /* slots (a power of two), slots not empty */
+    DIX_SLOT *Slot;
+    ULONG     NFree, CapFree;
+    ULONG    *FreeOff, *FreeLen;        /* deleted entries */
+} DIX;
+
+static ULONG
+DixHash(const char *Name, ULONG Len)
+{
+    ULONG h = 2166136261UL, i;
+    for (i = 0; i < Len; i++) h = (h ^ (UCHAR)Name[i]) * 16777619UL;
+    return h;
+}
+
+VOID
+UdfDirIndexFree(PUDF_INODE Dir)
+{
+    DIX *x = (DIX *)Dir->DirIndex;
+    if (!x) return;
+    if (x->Slot) UdfHostFree(x->Slot);
+    if (x->FreeOff) UdfHostFree(x->FreeOff);
+    if (x->FreeLen) UdfHostFree(x->FreeLen);
+    UdfHostFree(x);
+    Dir->DirIndex = NULL;
+}
+
+static BOOLEAN
+DixGrow(DIX *x)
+{
+    ULONG cap = x->Cap ? x->Cap * 2 : 256, i;
+    DIX_SLOT *n = (DIX_SLOT *)UdfHostAlloc(cap * sizeof(DIX_SLOT)), *o = x->Slot;
+    if (!n) return FALSE;
+    for (i = 0; i < cap; i++) n[i].Off = DIX_EMPTY;
+    x->Slot = n;
+    x->Used = 0;
+    for (i = 0; o && i < x->Cap; i++) {
+        if (o[i].Off < DIX_GONE) {
+            ULONG j = o[i].Hash & (cap - 1);
+            while (n[j].Off != DIX_EMPTY) j = (j + 1) & (cap - 1);
+            n[j] = o[i];
+            x->Used++;
+        }
+    }
+    x->Cap = cap;
+    if (o) UdfHostFree(o);
+    return TRUE;
+}
+
+static BOOLEAN
+DixAdd(DIX *x, ULONG Hash, ULONG Off)
+{
+    ULONG j;
+    if ((x->Used + 1) * 4 > x->Cap * 3 && !DixGrow(x)) return FALSE;
+    j = Hash & (x->Cap - 1);
+    while (x->Slot[j].Off < DIX_GONE) j = (j + 1) & (x->Cap - 1);
+    if (x->Slot[j].Off == DIX_EMPTY) x->Used++;
+    x->Slot[j].Hash = Hash;
+    x->Slot[j].Off = Off;
+    return TRUE;
+}
+
+static VOID
+DixRemove(DIX *x, ULONG Hash, ULONG Off)
+{
+    ULONG j = Hash & (x->Cap - 1);
+    while (x->Slot[j].Off != DIX_EMPTY) {
+        if (x->Slot[j].Off == Off) { x->Slot[j].Off = DIX_GONE; return; }
+        j = (j + 1) & (x->Cap - 1);
+    }
+}
+
+static BOOLEAN
+DixAddFree(DIX *x, ULONG Off, ULONG Len)
+{
+    if (x->NFree == x->CapFree) {
+        ULONG cap = x->CapFree ? x->CapFree * 2 : 32;
+        ULONG *o = (ULONG *)UdfHostAlloc(cap * sizeof(ULONG)), *l = (ULONG *)UdfHostAlloc(cap * sizeof(ULONG));
+        if (!o || !l) { if (o) UdfHostFree(o); if (l) UdfHostFree(l); return FALSE; }
+        if (x->NFree) {
+            UdfMemCopy(o, x->FreeOff, x->NFree * sizeof(ULONG));
+            UdfMemCopy(l, x->FreeLen, x->NFree * sizeof(ULONG));
+        }
+        if (x->FreeOff) UdfHostFree(x->FreeOff);
+        if (x->FreeLen) UdfHostFree(x->FreeLen);
+        x->FreeOff = o;
+        x->FreeLen = l;
+        x->CapFree = cap;
+    }
+    x->FreeOff[x->NFree] = Off;
+    x->FreeLen[x->NFree] = Len;
+    x->NFree++;
+    return TRUE;
+}
+
+/* the index of Dir, up to date; NULL for a small directory or when memory is short */
+static DIX *
+DixGet(PUDF_VOL V, PUDF_INODE Dir)
+{
+    DIX *x = (DIX *)Dir->DirIndex;
+    ULONGLONG off = 0;
+    PUCHAR fid;
+    UDF_DIRENT *e;
+    BOOLEAN ok = TRUE;
+    if (x && x->Version == Dir->DirVersion) return x;
+    UdfDirIndexFree(Dir);
+    if (Dir->Size < DIX_MIN || Dir->Size >= DIX_GONE) return NULL;
+    x = (DIX *)UdfHostAlloc(sizeof(DIX));
+    fid = (PUCHAR)UdfHostAlloc(UDF_FID_FIXED + 65536 + 256 + 4);
+    e = (UDF_DIRENT *)UdfHostAlloc(sizeof(UDF_DIRENT));
+    if (!x || !fid || !e) ok = FALSE;
+    else {
+        UdfMemZero(x, sizeof(*x));
+        ok = DixGrow(x);
+    }
+    while (ok && off + UDF_FID_FIXED <= Dir->Size) {
+        ULONG len;
+        if (!UDF_SUCCESS(ReadFid(V, Dir, off, fid, &len))) { ok = FALSE; break; }
+        if (fid[UDF_FID_CHAR] & UDF_FID_DELETED) {
+            ok = DixAddFree(x, (ULONG)off, len);
+        } else if (!(fid[UDF_FID_CHAR] & UDF_FID_PARENT)) {
+            FillEnt(V, fid, off, len, e);
+            ok = DixAdd(x, DixHash((const char *)e->Name, e->NameLen), (ULONG)off);
+        }
+        off += len;
+    }
+    if (fid) UdfHostFree(fid);
+    if (e) UdfHostFree(e);
+    if (x) Dir->DirIndex = x;
+    if (!ok) { UdfDirIndexFree(Dir); return NULL; }
+    x->Version = Dir->DirVersion;
+    return x;
+}
+
 UDF_STATUS
 UdfDirLookup(PUDF_VOL Vol, PUDF_INODE Dir, const char *Name, ULONG Len, PUDF_DIRENT Ent)
 {
     ULONGLONG cookie = 0;
     UDF_STATUS st;
+    DIX *x = UdfIsDir(Dir) ? DixGet(Vol, Dir) : NULL;
+    if (x) {
+        ULONG h = DixHash(Name, Len), j = h & (x->Cap - 1);
+        while (x->Slot[j].Off != DIX_EMPTY) {
+            if (x->Slot[j].Off < DIX_GONE && x->Slot[j].Hash == h) {
+                st = UdfDirNext(Vol, Dir, x->Slot[j].Off, Ent);
+                if (!UDF_SUCCESS(st)) return st;
+                if (Ent->Offset == x->Slot[j].Off && Ent->NameLen == Len && !UdfMemCmp(Ent->Name, Name, Len))
+                    return UDF_OK;
+            }
+            j = (j + 1) & (x->Cap - 1);
+        }
+        return UDF_NOT_FOUND;
+    }
     for (;;) {
         st = UdfDirNext(Vol, Dir, cookie, Ent);
         if (st == UDF_NO_MORE) return UDF_NOT_FOUND;
@@ -194,6 +361,28 @@ AddFid(PUDF_VOL V, PUDF_INODE Dir, PUCHAR Fid, ULONG Len)
     ULONGLONG off = 0, at = Dir->Size;
     UCHAR hdr[UDF_FID_FIXED];
     UDF_STATUS st;
+    DIX *x = DixGet(V, Dir);
+    if (x) {
+        ULONG i, k = (ULONG)-1;
+        UDF_DIRENT *e;
+        for (i = 0; i < x->NFree; i++) {
+            if (x->FreeLen[i] == Len) { k = i; at = x->FreeOff[i]; break; }
+        }
+        st = PutFid(V, Dir, at, Fid, Len);
+        if (!UDF_SUCCESS(st)) { UdfDirIndexFree(Dir); return st; }
+        if (k != (ULONG)-1) {
+            x->NFree--;
+            x->FreeOff[k] = x->FreeOff[x->NFree];
+            x->FreeLen[k] = x->FreeLen[x->NFree];
+        }
+        e = (UDF_DIRENT *)UdfHostAlloc(sizeof(UDF_DIRENT));
+        if (!e || Dir->Size >= DIX_GONE) { if (e) UdfHostFree(e); UdfDirIndexFree(Dir); return UDF_OK; }
+        FillEnt(V, Fid, at, Len, e);
+        if (!DixAdd(x, DixHash((const char *)e->Name, e->NameLen), (ULONG)at)) UdfDirIndexFree(Dir);
+        else x->Version = Dir->DirVersion;
+        UdfHostFree(e);
+        return UDF_OK;
+    }
     while (off + UDF_FID_FIXED <= Dir->Size) {
         ULONG got, flen;
         st = UdfIread(V, Dir, off, UDF_FID_FIXED, hdr, &got);
@@ -225,6 +414,27 @@ TrimDir(PUDF_VOL V, PUDF_INODE Dir)
     ULONGLONG off = 0, liveEnd = 0;
     UCHAR hdr[UDF_FID_FIXED];
     UDF_STATUS st;
+    DIX *x = (DIX *)Dir->DirIndex;
+    if (x && x->Version == Dir->DirVersion) {
+        /* the deleted entries that end the directory, from the index */
+        ULONG end = (ULONG)Dir->Size, i;
+        BOOLEAN more = TRUE;
+        while (more) {
+            more = FALSE;
+            for (i = 0; i < x->NFree; i++) {
+                if (x->FreeOff[i] + x->FreeLen[i] == end) {
+                    end = x->FreeOff[i];
+                    x->NFree--;
+                    x->FreeOff[i] = x->FreeOff[x->NFree];
+                    x->FreeLen[i] = x->FreeLen[x->NFree];
+                    more = TRUE;
+                    break;
+                }
+            }
+        }
+        if (end < Dir->Size) return UdfIsetSize(V, Dir, end);
+        return UDF_OK;
+    }
     while (off + UDF_FID_FIXED <= Dir->Size) {
         ULONG got, flen;
         st = UdfIread(V, Dir, off, UDF_FID_FIXED, hdr, &got);
@@ -244,6 +454,7 @@ DeleteFid(PUDF_VOL V, PUDF_INODE Dir, const UDF_DIRENT *E)
     PUCHAR fid = (PUCHAR)UdfHostAlloc(E->FidLen + 4);
     ULONG len, liu, lfi;
     UDF_STATUS st;
+    DIX *x = DixGet(V, Dir);
     if (!fid) return UDF_NO_MEMORY;
     st = ReadFid(V, Dir, E->Offset, fid, &len);
     if (UDF_SUCCESS(st)) {
@@ -254,6 +465,14 @@ DeleteFid(PUDF_VOL V, PUDF_INODE Dir, const UDF_DIRENT *E)
         UdfTagMake(fid, UDF_TAG_FID, V->TagVersion, V->TagSerial, BlockOf(V, Dir, E->Offset), FID_LEN(liu, lfi));
         st = UdfIwriteData(V, Dir, E->Offset, len, fid);
         Dir->DirVersion++;
+        if (x && Dir->DirIndex == x) {
+            if (UDF_SUCCESS(st) && DixAddFree(x, (ULONG)E->Offset, len)) {
+                DixRemove(x, DixHash((const char *)E->Name, E->NameLen), (ULONG)E->Offset);
+                x->Version = Dir->DirVersion;
+            } else {
+                UdfDirIndexFree(Dir);
+            }
+        }
     }
     UdfHostFree(fid);
     if (UDF_SUCCESS(st)) st = TrimDir(V, Dir);

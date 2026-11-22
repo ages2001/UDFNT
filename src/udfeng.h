@@ -106,6 +106,7 @@ typedef struct _UDF_INODE {
     PUDF_LOC    Aed;                        /* blocks of allocation extent descriptors */
     ULONG       NAed, CapAed;
     ULONG       DirVersion;                 /* changes when a directory's FIDs change */
+    PVOID       DirIndex;                   /* a large directory's name index (udfdir.c) */
 } UDF_INODE, *PUDF_INODE;
 
 typedef struct _UDF_PMAP {
@@ -206,6 +207,7 @@ typedef struct _UDF_VOL {
     PUDF_INODE  InoHash[UDF_INODE_HASH];
     PUDF_INODE  InoLruHead, InoLruTail;     /* unreferenced, clean */
     ULONG       InoCount, InoMax;
+    BOOLEAN     InoFlushing;                /* UdfIflushAll walks the cache: nothing is freed */
     USHORT      AvoidPart;                  /* the boot view's window: allocated last */
     ULONG       AvoidLo, AvoidHi;
     PUCHAR      Scratch;                    /* one block */
@@ -332,6 +334,7 @@ VOID        UdfISetMode(PUDF_INODE Inode, ULONG Mode);
 /* ---- directories and names (udfdir.c) ------------------------------------ */
 UDF_STATUS  UdfDirNext(PUDF_VOL Vol, PUDF_INODE Dir, ULONGLONG Cookie, PUDF_DIRENT Ent);   /* Cookie: offset to start at */
 UDF_STATUS  UdfDirLookup(PUDF_VOL Vol, PUDF_INODE Dir, const char *Name, ULONG Len, PUDF_DIRENT Ent);
+VOID        UdfDirIndexFree(PUDF_INODE Dir);
 UDF_STATUS  UdfDirParent(PUDF_VOL Vol, PUDF_INODE Dir, PUDF_LOC Parent);
 UDF_STATUS  UdfDirIsEmpty(PUDF_VOL Vol, PUDF_INODE Dir, PBOOLEAN Empty);
 UDF_STATUS  UdfDirSetChars(PUDF_VOL Vol, PUDF_INODE Dir, ULONGLONG Offset, UCHAR Set, UCHAR Clear);

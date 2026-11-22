@@ -56,6 +56,7 @@ FreeInode(PUDF_VOL V, PUDF_INODE I)
     while (*pp && *pp != I) pp = &(*pp)->HashNext;
     if (*pp) *pp = I->HashNext;
     LruRemove(V, I);
+    UdfDirIndexFree(I);
     if (I->Ea) UdfHostFree(I->Ea);
     if (I->Inline) UdfHostFree(I->Inline);
     if (I->Ext) UdfHostFree(I->Ext);
@@ -67,6 +68,7 @@ FreeInode(PUDF_VOL V, PUDF_INODE I)
 static VOID
 TrimInodes(PUDF_VOL V)
 {
+    if (V->InoFlushing) return;
     while (V->InoCount > V->InoMax && V->InoLruTail) FreeInode(V, V->InoLruTail);
 }
 
@@ -1149,7 +1151,9 @@ UdfIflushAll(PUDF_VOL Vol)
 {
     ULONG h, again;
     UDF_STATUS st = UDF_OK, s;
-    /* writing one can dirty another (the metadata file growing): until none is left */
+    /* writing one can dirty another (the metadata file growing): until none is left.
+       The cache is not trimmed meanwhile: that would free the entries being walked. */
+    Vol->InoFlushing = TRUE;
     for (again = 0; again < 8; again++) {
         BOOLEAN any = FALSE;
         for (h = 0; h < UDF_INODE_HASH; h++) {
@@ -1164,6 +1168,8 @@ UdfIflushAll(PUDF_VOL Vol)
         }
         if (!any || !UDF_SUCCESS(st)) break;
     }
+    Vol->InoFlushing = FALSE;
+    TrimInodes(Vol);
     return st;
 }
 
@@ -1175,6 +1181,7 @@ UdfIdropAll(PUDF_VOL Vol)
         PUDF_INODE I, N;
         for (I = Vol->InoHash[h]; I; I = N) {
             N = I->HashNext;
+            UdfDirIndexFree(I);
             if (I->Ea) UdfHostFree(I->Ea);
             if (I->Inline) UdfHostFree(I->Inline);
             if (I->Ext) UdfHostFree(I->Ext);

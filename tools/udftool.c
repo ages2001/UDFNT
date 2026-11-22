@@ -12,6 +12,7 @@
  *   udftool IMAGE readlink PATH      udftool IMAGE label NEWLABEL
  *   udftool IMAGE truncate PATH SIZE udftool IMAGE write PATH OFFSET LOCAL
  *   udftool IMAGE stress SEED COUNT  (random operations, checked against a model)
+ *   udftool IMAGE stressdir SEED COUNT  (creates, deletes, renames in one large directory)
  */
 #include "udfeng.h"
 #include "udfimg.h"
@@ -464,6 +465,79 @@ Stress(unsigned Seed, int Count)
     printf("stress: %d objects, %d problems\n", NM, Check());
 }
 
+/* ---- stressdir: one large directory (its name index kept in step) --------------- */
+#define SD_NAMES 6000
+static char SdName[SD_NAMES][72];
+static unsigned char SdAlive[SD_NAMES];
+
+static int
+StressDirCheck(PUDF_INODE D, int Alive)
+{
+    UDF_DIRENT e;
+    ULONGLONG cookie = 0;
+    int i, bad = 0, n = 0;
+    for (i = 0; i < SD_NAMES; i++) {
+        UDF_STATUS st = UdfDirLookup(&Vol, D, SdName[i], (ULONG)strlen(SdName[i]), &e);
+        if (SdAlive[i] ? !UDF_SUCCESS(st) : st != UDF_NOT_FOUND) {
+            if (bad++ < 5) printf("  %s: %s, lookup %08lX\n", SdName[i], SdAlive[i] ? "alive" : "gone", (unsigned long)st);
+        }
+    }
+    while (UDF_SUCCESS(UdfDirNext(&Vol, D, cookie, &e))) {
+        if (!(e.Chars & UDF_FID_PARENT)) n++;
+        cookie = e.Offset + e.FidLen;
+    }
+    if (n != Alive) { printf("  %d entries listed, %d alive\n", n, Alive); bad++; }
+    return bad;
+}
+
+static void
+StressDir(unsigned Seed, int Count)
+{
+    PUDF_INODE R, D, I;
+    UDF_STATUS st;
+    int op, alive = 0, bad = 0, i;
+    Rng = Seed;
+    for (i = 0; i < SD_NAMES; i++) {
+        int pad = (int)(Rand() % 60), k;
+        sprintf(SdName[i], "n%d_", i);
+        for (k = 0; k < pad; k++) SdName[i][strlen(SdName[i]) + 1] = 0, SdName[i][strlen(SdName[i])] = (char)('a' + Rand() % 26);
+    }
+    st = UdfIget(&Vol, &Vol.Root, &R);
+    if (!UDF_SUCCESS(st)) Die("root", st);
+    st = UdfCreate(&Vol, R, "big", 3, UDF_CREATE_DIR, 0755, 0, 0, NULL, 0, &D);
+    if (!UDF_SUCCESS(st)) Die("mkdir big", st);
+    for (op = 0; op < Count; op++) {
+        int a = (int)(Rand() % SD_NAMES), kind = (int)(Rand() % 10);
+        ULONG al = (ULONG)strlen(SdName[a]);
+        if (!SdAlive[a] && kind < 6) {
+            st = UdfCreate(&Vol, D, SdName[a], al, UDF_CREATE_FILE, 0644, 0, 0, NULL, 0, &I);
+            if (!UDF_SUCCESS(st)) Die("create", st);
+            UdfIput(&Vol, I);
+            SdAlive[a] = 1; alive++;
+        } else if (SdAlive[a] && kind < 8) {
+            st = UdfUnlink(&Vol, D, SdName[a], al, FALSE);
+            if (!UDF_SUCCESS(st)) Die("unlink", st);
+            SdAlive[a] = 0; alive--;
+        } else if (SdAlive[a]) {
+            int b = (int)(Rand() % SD_NAMES);
+            if (SdAlive[b]) continue;
+            st = UdfRename(&Vol, D, SdName[a], al, D, SdName[b], (ULONG)strlen(SdName[b]));
+            if (!UDF_SUCCESS(st)) Die("rename", st);
+            SdAlive[a] = 0; SdAlive[b] = 1;
+        }
+        if (op % 1000 == 999) {
+            bad += StressDirCheck(D, alive);
+            if (Rand() % 2) Commit();
+        }
+    }
+    bad += StressDirCheck(D, alive);
+    UdfIput(&Vol, D);
+    UdfIput(&Vol, R);
+    Commit();
+    printf("stressdir: %d alive, %d problems\n", alive, bad);
+    if (bad) exit(1);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -630,6 +704,10 @@ main(int argc, char **argv)
         if (!UDF_SUCCESS(st)) Die("write", st);
         UdfIput(&Vol, I);
         Commit();
+    } else if (!strcmp(cmd, "stressdir")) {
+        st = UdfChangeBegin(&Vol);
+        if (!UDF_SUCCESS(st)) Die("begin", st);
+        StressDir((unsigned)atoi(argv[3]), atoi(argv[4]));
     } else if (!strcmp(cmd, "stress")) {
         st = UdfChangeBegin(&Vol);
         if (!UDF_SUCCESS(st)) Die("begin", st);
