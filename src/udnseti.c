@@ -265,7 +265,8 @@ UdnSetDispositionInfo (
     PUDN_FCB Fcb,
     PUDN_CCB Ccb,
     PFILE_OBJECT FileObject,
-    PFILE_DISPOSITION_INFORMATION Info
+    PFILE_DISPOSITION_INFORMATION Info,
+    BOOLEAN IgnoreReadOnly
     )
 {
     BOOLEAN Empty;
@@ -278,7 +279,7 @@ UdnSetDispositionInfo (
         return STATUS_SUCCESS;
     }
 
-    if ((Fcb->Attributes & FILE_ATTRIBUTE_READONLY) && !(Fcb->FcbState & FCB_STATE_SYMLINK)) {
+    if ((Fcb->Attributes & FILE_ATTRIBUTE_READONLY) && !(Fcb->FcbState & FCB_STATE_SYMLINK) && !IgnoreReadOnly) {
         return STATUS_CANNOT_DELETE;
     }
 
@@ -309,6 +310,59 @@ UdnSetDispositionInfo (
     FileObject->DeletePending = TRUE;
 
     return STATUS_SUCCESS;
+}
+
+/*
+ * The "Ex" classes of Windows 10 (DeleteFile, MoveFileEx, CreateHardLink
+ * and the programs that call them directly: Steam, git, ...). They begin
+ * with a ULONG of flags where the old ones have a BOOLEAN; the rest is the
+ * same.
+ */
+#define UDN_CLASS_VALID_DATA_LENGTH     39
+#define UDN_CLASS_DISPOSITION_EX        64
+#define UDN_CLASS_RENAME_EX             65
+#define UDN_CLASS_LINK_EX               72
+
+#define UDN_DISPOSITION_DELETE          0x0001
+#define UDN_DISPOSITION_ON_CLOSE        0x0008
+#define UDN_DISPOSITION_IGNORE_READONLY 0x0010
+#define UDN_DISPOSITION_KNOWN           0x001F  /* POSIX (2) and the image check (4): nothing to do */
+
+#define UDN_RENAME_REPLACE_IF_EXISTS    0x0001
+#define UDN_RENAME_IGNORE_READONLY      0x0040  /* the other flags concern NTFS features */
+
+static NTSTATUS
+UdnSetDispositionInfoEx (
+    PUDN_VCB Vcb,
+    PUDN_FCB Fcb,
+    PUDN_CCB Ccb,
+    PFILE_OBJECT FileObject,
+    ULONG Flags
+    )
+{
+    FILE_DISPOSITION_INFORMATION Old;
+    BOOLEAN IgnoreReadOnly = (BOOLEAN)((Flags & UDN_DISPOSITION_IGNORE_READONLY) != 0);
+
+    if (Flags & ~UDN_DISPOSITION_KNOWN) {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    if (Flags & UDN_DISPOSITION_ON_CLOSE) {
+        /* the handle's delete-on-close, as FILE_DELETE_ON_CLOSE at create sets it */
+        if (!(Flags & UDN_DISPOSITION_DELETE)) {
+            Ccb->Flags &= ~CCB_FLAG_DELETE_ON_CLOSE;
+            return STATUS_SUCCESS;
+        }
+        if (((Fcb->Attributes & FILE_ATTRIBUTE_READONLY) && !(Fcb->FcbState & FCB_STATE_SYMLINK) && !IgnoreReadOnly) ||
+            (Fcb->Inode.Flags & (UFX_IF_IMMUTABLE | UFX_IF_APPEND))) {
+            return STATUS_CANNOT_DELETE;
+        }
+        Ccb->Flags |= CCB_FLAG_DELETE_ON_CLOSE;
+        return STATUS_SUCCESS;
+    }
+
+    Old.DeleteFile = (BOOLEAN)((Flags & UDN_DISPOSITION_DELETE) != 0);
+    return UdnSetDispositionInfo(Vcb, Fcb, Ccb, FileObject, &Old, IgnoreReadOnly);
 }
 
 /* ------------------------------------------------------------------ */
@@ -380,6 +434,7 @@ UdnReportChild (
  */
 typedef struct _UDN_TARGET {
     PUDN_FCB    Dcb;                /* may be NULL (a hard link's other directory) */
+    BOOLEAN     IgnoreReadOnly;     /* a read-only file it replaces is replaced all the same */
     ULONG       DirIno;
     ULONG       Length;
     UCHAR       Name[UDN_MAX_NAME + 1];
@@ -517,7 +572,7 @@ UdnReplaceTarget (
     if ((Inode.Mode & UFX_S_IFMT) == UFX_S_IFDIR) {
         return STATUS_ACCESS_DENIED;
     }
-    if ((Inode.Mode & UFX_S_IFMT) == UFX_S_IFREG && !(Inode.Mode & 0200)) {
+    if ((Inode.Mode & UFX_S_IFMT) == UFX_S_IFREG && !(Inode.Mode & 0200) && !T->IgnoreReadOnly) {
         return STATUS_ACCESS_DENIED;        /* read-only */
     }
     if (Inode.Flags & (UFX_IF_IMMUTABLE | UFX_IF_APPEND)) {
@@ -618,10 +673,11 @@ UdnSetRenameInfo (
     PUDN_VCB Vcb,
     PUDN_FCB Fcb,
     PUDN_CCB Ccb,
-    PFILE_RENAME_INFORMATION Info
+    PFILE_RENAME_INFORMATION Info,
+    BOOLEAN ReplaceIfExists,
+    BOOLEAN IgnoreReadOnly
     )
 {
-    BOOLEAN ReplaceIfExists = Ctx->IrpSp->Parameters.SetFile.ReplaceIfExists;
     PUDN_FCB OldParent;
     PUDN_FCB Walk;
     PLIST_ENTRY Entry;
@@ -674,6 +730,7 @@ UdnSetRenameInfo (
         if (!NT_SUCCESS(Status)) {
             __leave;
         }
+        T->IgnoreReadOnly = IgnoreReadOnly;
 
         if (UdnIsDcb(Fcb)) {
 
@@ -888,10 +945,11 @@ UdnSetLinkInfo (
     PUDN_VCB Vcb,
     PUDN_FCB Fcb,
     PUDN_CCB Ccb,
-    PFILE_LINK_INFORMATION Info
+    PFILE_LINK_INFORMATION Info,
+    BOOLEAN ReplaceIfExists,
+    BOOLEAN IgnoreReadOnly
     )
 {
-    BOOLEAN ReplaceIfExists = Info->ReplaceIfExists;
     PUDN_TARGET T = NULL;
     PUFX_ENTRY Found = NULL;
     ULONG SourceDirIno, SourceLength;
@@ -926,6 +984,7 @@ UdnSetLinkInfo (
         if (!NT_SUCCESS(Status)) {
             __leave;
         }
+        T->IgnoreReadOnly = IgnoreReadOnly;
 
         Status = UdnFindTarget(Vcb, T, Found);
         if (NT_SUCCESS(Status)) {
@@ -1124,7 +1183,8 @@ UdnCommonSetInformation (
         if (Class == FileBasicInformation) {
             /* the root's times and attributes can change; not its name */
         } else {
-            return (Class == FileDispositionInformation) ? STATUS_CANNOT_DELETE : STATUS_INVALID_PARAMETER;
+            return (Class == FileDispositionInformation || (ULONG)Class == UDN_CLASS_DISPOSITION_EX) ?
+               STATUS_CANNOT_DELETE : STATUS_INVALID_PARAMETER;
         }
     }
 
@@ -1154,7 +1214,8 @@ UdnCommonSetInformation (
          */
         if ((Fcb->FcbState & FCB_STATE_PAGING_FILE) &&
             (Class == FileDispositionInformation || Class == FileRenameInformation ||
-             Class == FileLinkInformation)) {
+             Class == FileLinkInformation || (ULONG)Class == UDN_CLASS_DISPOSITION_EX ||
+             (ULONG)Class == UDN_CLASS_RENAME_EX || (ULONG)Class == UDN_CLASS_LINK_EX)) {
 
             Status = STATUS_ACCESS_DENIED;
             __leave;
@@ -1167,15 +1228,59 @@ UdnCommonSetInformation (
             break;
 
         case FileDispositionInformation:
-            Status = UdnSetDispositionInfo(Vcb, Fcb, Ccb, FileObject, (PFILE_DISPOSITION_INFORMATION)Buffer);
+            Status = UdnSetDispositionInfo(Vcb, Fcb, Ccb, FileObject, (PFILE_DISPOSITION_INFORMATION)Buffer, FALSE);
+            break;
+
+        case UDN_CLASS_DISPOSITION_EX:
+            if (IrpSp->Parameters.SetFile.Length < sizeof(ULONG)) {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+            Status = UdnSetDispositionInfoEx(Vcb, Fcb, Ccb, FileObject, *(PULONG)Buffer);
             break;
 
         case FileRenameInformation:
-            Status = UdnSetRenameInfo(Ctx, Vcb, Fcb, Ccb, (PFILE_RENAME_INFORMATION)Buffer);
+            Status = UdnSetRenameInfo(Ctx, Vcb, Fcb, Ccb, (PFILE_RENAME_INFORMATION)Buffer,
+                                      IrpSp->Parameters.SetFile.ReplaceIfExists, FALSE);
+            break;
+
+        case UDN_CLASS_RENAME_EX:
+            if (IrpSp->Parameters.SetFile.Length < FIELD_OFFSET(FILE_RENAME_INFORMATION, FileName)) {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+            Status = UdnSetRenameInfo(Ctx, Vcb, Fcb, Ccb, (PFILE_RENAME_INFORMATION)Buffer,
+                                      (BOOLEAN)((*(PULONG)Buffer & UDN_RENAME_REPLACE_IF_EXISTS) != 0),
+                                      (BOOLEAN)((*(PULONG)Buffer & UDN_RENAME_IGNORE_READONLY) != 0));
             break;
 
         case FileLinkInformation:
-            Status = UdnSetLinkInfo(Ctx, Vcb, Fcb, Ccb, (PFILE_LINK_INFORMATION)Buffer);
+            Status = UdnSetLinkInfo(Ctx, Vcb, Fcb, Ccb, (PFILE_LINK_INFORMATION)Buffer,
+                                    ((PFILE_LINK_INFORMATION)Buffer)->ReplaceIfExists, FALSE);
+            break;
+
+        case UDN_CLASS_LINK_EX:
+            if (IrpSp->Parameters.SetFile.Length < FIELD_OFFSET(FILE_LINK_INFORMATION, FileName)) {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+            Status = UdnSetLinkInfo(Ctx, Vcb, Fcb, Ccb, (PFILE_LINK_INFORMATION)Buffer,
+                                    (BOOLEAN)((*(PULONG)Buffer & UDN_RENAME_REPLACE_IF_EXISTS) != 0),
+                                    (BOOLEAN)((*(PULONG)Buffer & UDN_RENAME_IGNORE_READONLY) != 0));
+            break;
+
+        case UDN_CLASS_VALID_DATA_LENGTH:
+            /* what lies beyond the data written reads as zeros here anyway */
+            if (!UdnIsFcb(Fcb)) {
+                Status = STATUS_INVALID_PARAMETER;
+            } else if (IrpSp->Parameters.SetFile.Length < sizeof(LARGE_INTEGER)) {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+            } else if (((PLARGE_INTEGER)Buffer)->QuadPart < 0 ||
+                       ((PLARGE_INTEGER)Buffer)->QuadPart > Fcb->Header.FileSize.QuadPart) {
+                Status = STATUS_INVALID_PARAMETER;
+            } else {
+                Status = STATUS_SUCCESS;
+            }
             break;
 
         case FileAllocationInformation:

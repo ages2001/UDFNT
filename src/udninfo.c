@@ -157,6 +157,108 @@ UdnQueryNameInfo (
     return (Copied < FullLength) ? STATUS_BUFFER_OVERFLOW : STATUS_SUCCESS;
 }
 
+/* Classes from later versions of Windows, declared here: not every set of headers has them */
+#define UDN_CLASS_NORMALIZED_NAME   48
+#define UDN_CLASS_ID                59
+
+typedef struct _UDN_STREAM_INFO {
+    ULONG           NextEntryOffset;
+    ULONG           StreamNameLength;
+    LARGE_INTEGER   StreamSize;
+    LARGE_INTEGER   StreamAllocationSize;
+    WCHAR           StreamName[1];
+} UDN_STREAM_INFO, *PUDN_STREAM_INFO;
+
+typedef struct _UDN_ID_INFO {
+    ULONGLONG       VolumeSerialNumber;
+    UCHAR           FileId[16];
+} UDN_ID_INFO, *PUDN_ID_INFO;
+
+/* The 8.3 name of the file under the name the handle opened it by */
+static NTSTATUS
+UdnQueryAlternateName (
+    PUDN_VCB Vcb,
+    PUDN_FCB Fcb,
+    PUDN_CCB Ccb,
+    PFILE_NAME_INFORMATION Info,
+    ULONG Length,
+    PULONG Used
+    )
+{
+    ULONG Base = FIELD_OFFSET(FILE_NAME_INFORMATION, FileName), Chars = 0, Bytes;
+    WCHAR Short[12];
+    const UCHAR *Name = Fcb->UfxName;
+    ULONG NameLength = Fcb->UfxNameLength;
+    NTSTATUS Status;
+
+    if (Fcb->ParentDcb == NULL || !UdnData.ShortNames) {
+        return STATUS_OBJECT_NAME_NOT_FOUND;
+    }
+    if (Length < Base) {
+        return STATUS_INFO_LENGTH_MISMATCH;
+    }
+    if (Ccb != NULL && (Ccb->Flags & CCB_FLAG_HAVE_NAME) && Ccb->ParentIno == Fcb->ParentDcb->Ino) {
+        Name = Ccb->Name;
+        NameLength = Ccb->NameLength;
+    }
+    Status = UdnShortNameOf(Vcb, Fcb->ParentDcb, Name, NameLength, Short, &Chars);
+    if (!NT_SUCCESS(Status)) {
+        return Status;
+    }
+    if (Chars == 0) {
+        /* the name is an 8.3 name itself */
+        UNICODE_STRING U;
+        Status = UdnExtToUnicode(Name, NameLength, &U);
+        if (!NT_SUCCESS(Status)) {
+            return Status;
+        }
+        Chars = U.Length / sizeof(WCHAR);
+        if (Chars > 12) {
+            Chars = 12;
+        }
+        (VOID)RtlUpcaseUnicodeString(&U, &U, FALSE);
+        RtlCopyMemory(Short, U.Buffer, Chars * sizeof(WCHAR));
+        ExFreePool(U.Buffer);
+    }
+    Info->FileNameLength = Chars * sizeof(WCHAR);
+    Bytes = Chars * sizeof(WCHAR);
+    if (Bytes > Length - Base) {
+        Bytes = Length - Base;
+    }
+    RtlCopyMemory(Info->FileName, Short, Bytes);
+    *Used = Base + Bytes;
+    return Bytes < Chars * sizeof(WCHAR) ? STATUS_BUFFER_OVERFLOW : STATUS_SUCCESS;
+}
+
+/* The unnamed data stream of a file; directories have none */
+static NTSTATUS
+UdnQueryStreams (
+    PUDN_FCB Fcb,
+    PUDN_STREAM_INFO Info,
+    ULONG Length,
+    PULONG Used
+    )
+{
+    static const WCHAR Data[] = L"::$DATA";
+    ULONG Base = FIELD_OFFSET(UDN_STREAM_INFO, StreamName);
+    ULONG Bytes = sizeof(Data) - sizeof(WCHAR);
+
+    if (UdnIsDcb(Fcb)) {
+        *Used = 0;
+        return STATUS_SUCCESS;
+    }
+    if (Length < Base + Bytes) {
+        return Length < Base ? STATUS_INFO_LENGTH_MISMATCH : STATUS_BUFFER_OVERFLOW;
+    }
+    Info->NextEntryOffset = 0;
+    Info->StreamNameLength = Bytes;
+    Info->StreamSize = Fcb->Header.FileSize;
+    Info->StreamAllocationSize = Fcb->Header.AllocationSize;
+    RtlCopyMemory(Info->StreamName, Data, Bytes);
+    *Used = Base + Bytes;
+    return STATUS_SUCCESS;
+}
+
 /* Handles opened on the volume itself */
 static NTSTATUS
 UdnQueryVolumeFileInfo (
@@ -268,7 +370,23 @@ UdnCommonQueryInformation (
             break;
 
         case FileNameInformation:
+        case UDN_CLASS_NORMALIZED_NAME:
             Status = UdnQueryNameInfo(Fcb, (PFILE_NAME_INFORMATION)Buffer, Length, &Used);
+            break;
+
+        case FileStreamInformation:
+            Status = UdnQueryStreams(Fcb, (PUDN_STREAM_INFO)Buffer, Length, &Used);
+            break;
+
+        case UDN_CLASS_ID:
+            if (Length < sizeof(UDN_ID_INFO)) {
+                Status = STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+            RtlZeroMemory(Buffer, sizeof(UDN_ID_INFO));
+            ((PUDN_ID_INFO)Buffer)->VolumeSerialNumber = Vcb->SerialNumber;
+            *(PULONG)((PUDN_ID_INFO)Buffer)->FileId = Fcb->Ino;
+            Used = sizeof(UDN_ID_INFO);
             break;
 
         case FileAllInformation:
@@ -310,8 +428,8 @@ UdnCommonQueryInformation (
             break;
 
         case FileAlternateNameInformation:
-            /* ext has no short names */
-            Status = STATUS_OBJECT_NAME_NOT_FOUND;
+            Status = UdnQueryAlternateName(Vcb, Fcb, (PUDN_CCB)FileObject->FsContext2,
+                                           (PFILE_NAME_INFORMATION)Buffer, Length, &Used);
             break;
 
         default:

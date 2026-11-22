@@ -108,6 +108,7 @@ UdnIndexAdd (
     )
 {
     UNICODE_STRING U;
+    UdnShortAdd(Dir->Vcb, Dir, Name, Length);
     if (Dir->NameIndex == NULL || !NT_SUCCESS(UdnExtToUnicode(Name, Length, &U))) {
         return;
     }
@@ -125,6 +126,7 @@ UdnIndexRemove (
     UNICODE_STRING U;
     PUDN_NAME_NODE *P;
     ULONG Hash;
+    UdnShortRemove(Dir->Vcb, Dir, Name, Length);
     if (Dir->NameIndex == NULL || !NT_SUCCESS(UdnExtToUnicode(Name, Length, &U))) {
         return;
     }
@@ -201,8 +203,8 @@ UdnIndexBuild (
  * CaseSensitive) a name equal to it without regard to case. Entry gets the
  * name as stored. STATUS_OBJECT_NAME_NOT_FOUND when there is none.
  */
-NTSTATUS
-UdnLookupName (
+static NTSTATUS
+UdnLookupLong (
     PUDN_VCB Vcb,
     PUDN_FCB Dir,
     PCUNICODE_STRING Name,
@@ -282,6 +284,30 @@ UdnLookupName (
         }
     }
     return STATUS_OBJECT_NAME_NOT_FOUND;
+}
+
+NTSTATUS
+UdnLookupName (
+    PUDN_VCB Vcb,
+    PUDN_FCB Dir,
+    PCUNICODE_STRING Name,
+    BOOLEAN CaseSensitive,
+    PUFX_ENTRY Entry
+    )
+{
+    UCHAR Long[UDN_MAX_NAME + 1];
+    ULONG LongLength;
+    NTSTATUS Status = UdnLookupLong(Vcb, Dir, Name, CaseSensitive, Entry);
+
+    /* not a name on the disk: perhaps the 8.3 name of one */
+    if (Status == STATUS_OBJECT_NAME_NOT_FOUND && UdnShortLookup(Vcb, Dir, Name, Long, &LongLength)) {
+        UdnEngineEnter(Vcb);
+        Status = UdnEngineLeave(Vcb, UfxLookup(&Vcb->Vol, Dir->Ino, &Dir->Inode, (const char *)Long, LongLength, Entry));
+        if (Status == UFX_NOT_FOUND) {
+            Status = STATUS_OBJECT_NAME_NOT_FOUND;
+        }
+    }
+    return Status;
 }
 
 /* ------------------------------------------------------------------ */
@@ -376,8 +402,92 @@ typedef struct _UDN_LIST_ENTRY {
     ULONG           Attributes;
     ULONG           EaSize;
     ULONG           FileIndex;
+    ULONG           ShortLength;    /* characters */
+    WCHAR           Short[12];
     UNICODE_STRING  Name;
 } UDN_LIST_ENTRY, *PUDN_LIST_ENTRY;
+
+/*
+ * The classes Windows XP and later ask for (Explorer, cmd, 7-Zip, Steam ...),
+ * declared here: not every set of headers has them.
+ */
+#define UDN_FILE_ID_BOTH_DIR            37
+#define UDN_FILE_ID_FULL_DIR            38
+#define UDN_FILE_ID_EXTD_DIR            60
+#define UDN_FILE_ID_EXTD_BOTH_DIR       63
+
+typedef struct _UDN_ID_FULL_DIR {
+    ULONG           NextEntryOffset;
+    ULONG           FileIndex;
+    LARGE_INTEGER   CreationTime;
+    LARGE_INTEGER   LastAccessTime;
+    LARGE_INTEGER   LastWriteTime;
+    LARGE_INTEGER   ChangeTime;
+    LARGE_INTEGER   EndOfFile;
+    LARGE_INTEGER   AllocationSize;
+    ULONG           FileAttributes;
+    ULONG           FileNameLength;
+    ULONG           EaSize;
+    LARGE_INTEGER   FileId;
+    WCHAR           FileName[1];
+} UDN_ID_FULL_DIR, *PUDN_ID_FULL_DIR;
+
+typedef struct _UDN_ID_BOTH_DIR {
+    ULONG           NextEntryOffset;
+    ULONG           FileIndex;
+    LARGE_INTEGER   CreationTime;
+    LARGE_INTEGER   LastAccessTime;
+    LARGE_INTEGER   LastWriteTime;
+    LARGE_INTEGER   ChangeTime;
+    LARGE_INTEGER   EndOfFile;
+    LARGE_INTEGER   AllocationSize;
+    ULONG           FileAttributes;
+    ULONG           FileNameLength;
+    ULONG           EaSize;
+    CCHAR           ShortNameLength;
+    WCHAR           ShortName[12];
+    LARGE_INTEGER   FileId;
+    WCHAR           FileName[1];
+} UDN_ID_BOTH_DIR, *PUDN_ID_BOTH_DIR;
+
+typedef struct _UDN_ID_EXTD_DIR {
+    ULONG           NextEntryOffset;
+    ULONG           FileIndex;
+    LARGE_INTEGER   CreationTime;
+    LARGE_INTEGER   LastAccessTime;
+    LARGE_INTEGER   LastWriteTime;
+    LARGE_INTEGER   ChangeTime;
+    LARGE_INTEGER   EndOfFile;
+    LARGE_INTEGER   AllocationSize;
+    ULONG           FileAttributes;
+    ULONG           FileNameLength;
+    ULONG           EaSize;
+    ULONG           ReparsePointTag;
+    UCHAR           FileId[16];
+    WCHAR           FileName[1];
+} UDN_ID_EXTD_DIR, *PUDN_ID_EXTD_DIR;
+
+typedef struct _UDN_ID_EXTD_BOTH_DIR {
+    ULONG           NextEntryOffset;
+    ULONG           FileIndex;
+    LARGE_INTEGER   CreationTime;
+    LARGE_INTEGER   LastAccessTime;
+    LARGE_INTEGER   LastWriteTime;
+    LARGE_INTEGER   ChangeTime;
+    LARGE_INTEGER   EndOfFile;
+    LARGE_INTEGER   AllocationSize;
+    ULONG           FileAttributes;
+    ULONG           FileNameLength;
+    ULONG           EaSize;
+    ULONG           ReparsePointTag;
+    UCHAR           FileId[16];
+    CCHAR           ShortNameLength;
+    WCHAR           ShortName[12];
+    WCHAR           FileName[1];
+} UDN_ID_EXTD_BOTH_DIR, *PUDN_ID_EXTD_BOTH_DIR;
+
+/* the same identity FileInternalInformation gives */
+#define UDN_SET_ID128(P, Ino) do { RtlZeroMemory((P), 16); *(PULONG)(P) = (Ino); } while (0)
 
 static VOID
 UdnListFromDcb (
@@ -497,7 +607,7 @@ UdnListBaseLength (
     FILE_INFORMATION_CLASS Class
     )
 {
-    switch (Class) {
+    switch ((ULONG)Class) {
     case FileDirectoryInformation:
         return FIELD_OFFSET(FILE_DIRECTORY_INFORMATION, FileName);
     case FileFullDirectoryInformation:
@@ -506,6 +616,14 @@ UdnListBaseLength (
         return FIELD_OFFSET(FILE_BOTH_DIR_INFORMATION, FileName);
     case FileNamesInformation:
         return FIELD_OFFSET(FILE_NAMES_INFORMATION, FileName);
+    case UDN_FILE_ID_FULL_DIR:
+        return FIELD_OFFSET(UDN_ID_FULL_DIR, FileName);
+    case UDN_FILE_ID_BOTH_DIR:
+        return FIELD_OFFSET(UDN_ID_BOTH_DIR, FileName);
+    case UDN_FILE_ID_EXTD_DIR:
+        return FIELD_OFFSET(UDN_ID_EXTD_DIR, FileName);
+    case UDN_FILE_ID_EXTD_BOTH_DIR:
+        return FIELD_OFFSET(UDN_ID_EXTD_BOTH_DIR, FileName);
     default:
         return 0;
     }
@@ -533,7 +651,7 @@ UdnFillListEntry (
         Copy = Room - Base;
     }
 
-    switch (Class) {
+    switch ((ULONG)Class) {
 
     case FileDirectoryInformation:
         Dir = (PFILE_DIRECTORY_INFORMATION)Buffer;
@@ -576,9 +694,82 @@ UdnFillListEntry (
         Both->FileAttributes = List->Attributes;
         Both->EaSize = List->EaSize;
         Both->FileNameLength = List->Name.Length;
-        Both->ShortNameLength = 0;
+        Both->ShortNameLength = (CCHAR)(List->ShortLength * sizeof(WCHAR));
+        RtlCopyMemory(Both->ShortName, List->Short, List->ShortLength * sizeof(WCHAR));
         RtlCopyMemory(Both->FileName, List->Name.Buffer, Copy);
         break;
+
+    case UDN_FILE_ID_FULL_DIR: {
+        PUDN_ID_FULL_DIR I = (PUDN_ID_FULL_DIR)Buffer;
+        I->FileIndex = List->FileIndex;
+        I->CreationTime = List->CreationTime;
+        I->LastAccessTime = List->LastAccessTime;
+        I->LastWriteTime = List->LastWriteTime;
+        I->ChangeTime = List->ChangeTime;
+        I->EndOfFile = List->EndOfFile;
+        I->AllocationSize = List->AllocationSize;
+        I->FileAttributes = List->Attributes;
+        I->EaSize = List->EaSize;
+        I->FileId.QuadPart = List->FileIndex;
+        I->FileNameLength = List->Name.Length;
+        RtlCopyMemory(I->FileName, List->Name.Buffer, Copy);
+        break;
+    }
+
+    case UDN_FILE_ID_BOTH_DIR: {
+        PUDN_ID_BOTH_DIR I = (PUDN_ID_BOTH_DIR)Buffer;
+        I->FileIndex = List->FileIndex;
+        I->CreationTime = List->CreationTime;
+        I->LastAccessTime = List->LastAccessTime;
+        I->LastWriteTime = List->LastWriteTime;
+        I->ChangeTime = List->ChangeTime;
+        I->EndOfFile = List->EndOfFile;
+        I->AllocationSize = List->AllocationSize;
+        I->FileAttributes = List->Attributes;
+        I->EaSize = List->EaSize;
+        I->ShortNameLength = (CCHAR)(List->ShortLength * sizeof(WCHAR));
+        RtlCopyMemory(I->ShortName, List->Short, List->ShortLength * sizeof(WCHAR));
+        I->FileId.QuadPart = List->FileIndex;
+        I->FileNameLength = List->Name.Length;
+        RtlCopyMemory(I->FileName, List->Name.Buffer, Copy);
+        break;
+    }
+
+    case UDN_FILE_ID_EXTD_DIR: {
+        PUDN_ID_EXTD_DIR I = (PUDN_ID_EXTD_DIR)Buffer;
+        I->FileIndex = List->FileIndex;
+        I->CreationTime = List->CreationTime;
+        I->LastAccessTime = List->LastAccessTime;
+        I->LastWriteTime = List->LastWriteTime;
+        I->ChangeTime = List->ChangeTime;
+        I->EndOfFile = List->EndOfFile;
+        I->AllocationSize = List->AllocationSize;
+        I->FileAttributes = List->Attributes;
+        I->EaSize = List->EaSize;
+        UDN_SET_ID128(I->FileId, List->FileIndex);
+        I->FileNameLength = List->Name.Length;
+        RtlCopyMemory(I->FileName, List->Name.Buffer, Copy);
+        break;
+    }
+
+    case UDN_FILE_ID_EXTD_BOTH_DIR: {
+        PUDN_ID_EXTD_BOTH_DIR I = (PUDN_ID_EXTD_BOTH_DIR)Buffer;
+        I->FileIndex = List->FileIndex;
+        I->CreationTime = List->CreationTime;
+        I->LastAccessTime = List->LastAccessTime;
+        I->LastWriteTime = List->LastWriteTime;
+        I->ChangeTime = List->ChangeTime;
+        I->EndOfFile = List->EndOfFile;
+        I->AllocationSize = List->AllocationSize;
+        I->FileAttributes = List->Attributes;
+        I->EaSize = List->EaSize;
+        UDN_SET_ID128(I->FileId, List->FileIndex);
+        I->ShortNameLength = (CCHAR)(List->ShortLength * sizeof(WCHAR));
+        RtlCopyMemory(I->ShortName, List->Short, List->ShortLength * sizeof(WCHAR));
+        I->FileNameLength = List->Name.Length;
+        RtlCopyMemory(I->FileName, List->Name.Buffer, Copy);
+        break;
+    }
 
     case FileNamesInformation:
         Names = (PFILE_NAMES_INFORMATION)Buffer;
@@ -685,6 +876,7 @@ UdnQueryDirectory (
     BOOLEAN InitialQuery = FALSE;
     BOOLEAN IsRoot = (BOOLEAN)(Dcb->ParentDcb == NULL);
     BOOLEAN WantEaSize;
+    BOOLEAN WantShort;
     BOOLEAN FromEntry;
     BOOLEAN Matched;
     UDN_LIST_ENTRY List;
@@ -707,8 +899,13 @@ UdnQueryDirectory (
         return STATUS_INFO_LENGTH_MISMATCH;
     }
 
-    WantEaSize = (BOOLEAN)(Class == FileFullDirectoryInformation ||
-                           Class == FileBothDirectoryInformation);
+    WantShort = (BOOLEAN)(Class == FileBothDirectoryInformation ||
+                          Class == UDN_FILE_ID_BOTH_DIR ||
+                          Class == UDN_FILE_ID_EXTD_BOTH_DIR);
+    WantEaSize = (BOOLEAN)(WantShort ||
+                           Class == FileFullDirectoryInformation ||
+                           Class == UDN_FILE_ID_FULL_DIR ||
+                           Class == UDN_FILE_ID_EXTD_DIR);
 
     Buffer = (PUCHAR)UdnMapUserBuffer(Irp);
     if (Buffer == NULL) {
@@ -823,12 +1020,22 @@ UdnQueryDirectory (
             }
 
             Matched = UdnListMatches(Ccb, &List.Name);
+            if (!Matched && FromEntry) {
+                /* "DOCUME~1", "*.HTM" match by the 8.3 name as well */
+                Matched = UdnShortMatches(Vcb, Dcb, (const UCHAR *)Entry->Name, Entry->NameLength, &Ccb->Pattern,
+                                          (BOOLEAN)((Ccb->Flags & CCB_FLAG_WILDCARD) != 0));
+            }
             if (!Matched) {
                 goto Consumed;
             }
 
+            List.ShortLength = 0;
             if (FromEntry) {
                 UdnListFromEntry(Vcb, Dcb, Entry, &List, WantEaSize);
+                if (WantShort) {
+                    (VOID)UdnShortNameOf(Vcb, Dcb, (const UCHAR *)Entry->Name, Entry->NameLength,
+                                         List.Short, &List.ShortLength);
+                }
             }
 
             EntryLength = Base + List.Name.Length;

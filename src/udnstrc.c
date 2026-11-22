@@ -387,6 +387,7 @@ UdnDeleteFcb (
         ExFreePool(Fcb->Runs);
     }
     UdnIndexFree(Fcb);
+    UdnShortFree(Fcb);
 
     ExFreePool(Fcb);
 }

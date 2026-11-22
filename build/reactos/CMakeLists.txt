@@ -28,6 +28,7 @@ list(APPEND SOURCE
     udnres.c
     udnseh.c
     udnseti.c
+    udnshort.c
     udnstrc.c
     udnvol.c
     udnwrit.c)

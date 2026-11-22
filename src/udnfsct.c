@@ -353,6 +353,7 @@ UdnMountVolume (
         Resources = TRUE;
         InitializeListHead(&Vcb->FcbList);
         InitializeListHead(&Vcb->DirNotifyList);
+        KeInitializeMutex(&Vcb->ShortMutex, 0);
         InitializeListHead(&Vcb->VcbLinks);
         FsRtlNotifyInitializeSync(&Vcb->NotifySync);
         UdnMetaInitialize(Vcb);

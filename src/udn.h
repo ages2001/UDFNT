@@ -508,6 +508,7 @@ typedef struct _UDN_FCB {
     ULONG       RunCount;
 
     PUDN_NAME_INDEX NameIndex;      /* directories */
+    PVOID       ShortMap;           /* directories: 8.3 names (udnshort.c; under Vcb->ShortMutex) */
 
     /* the name a pending delete removes (the handle that asked for it:
        with hard links that is not necessarily the FCB's own name) */
@@ -598,6 +599,8 @@ struct _UDN_VCB {
 
     PNOTIFY_SYNC NotifySync;
     LIST_ENTRY  DirNotifyList;
+
+    KMUTEX      ShortMutex;         /* the directories' 8.3 name maps */
 };
 
 #define VCB_STATE_MOUNTED           0x0001
@@ -628,6 +631,7 @@ typedef struct _UDN_DATA {
     BOOLEAN         MountOptical;   /* registry: mount UDF discs in CD / DVD / BD drives */
     BOOLEAN         FollowLinks;    /* registry: follow symbolic links on open */
     BOOLEAN         CaseSensitive;  /* registry: exact-case lookups only */
+    BOOLEAN         ShortNames;     /* registry: make up 8.3 names */
     BOOLEAN         Writable;       /* registry: allow writing at all */
     ULONG           DefaultUid, DefaultGid;
     ULONG           FileMode, DirMode;  /* permission bits of new files / dirs */
@@ -717,6 +721,12 @@ NTSTATUS UdnLookupName(PUDN_VCB Vcb, PUDN_FCB Dir, PCUNICODE_STRING Name, BOOLEA
 VOID     UdnIndexAdd(PUDN_FCB Dir, const UCHAR *Name, ULONG Length, ULONG Ino);
 VOID     UdnIndexRemove(PUDN_FCB Dir, const UCHAR *Name, ULONG Length);
 VOID     UdnIndexFree(PUDN_FCB Dir);
+VOID     UdnShortAdd(PUDN_VCB Vcb, PUDN_FCB Dir, const UCHAR *Name, ULONG Length);
+VOID     UdnShortRemove(PUDN_VCB Vcb, PUDN_FCB Dir, const UCHAR *Name, ULONG Length);
+VOID     UdnShortFree(PUDN_FCB Dir);
+NTSTATUS UdnShortNameOf(PUDN_VCB Vcb, PUDN_FCB Dir, const UCHAR *Name, ULONG Length, PWCHAR Short, PULONG Chars);
+BOOLEAN  UdnShortLookup(PUDN_VCB Vcb, PUDN_FCB Dir, PCUNICODE_STRING Name, PUCHAR Long, PULONG LongLength);
+BOOLEAN  UdnShortMatches(PUDN_VCB Vcb, PUDN_FCB Dir, const UCHAR *Name, ULONG Length, PUNICODE_STRING Pattern, BOOLEAN Wild);
 
 /* extinfo.c */
 NTSTATUS UdnCommonQueryInformation(PUDN_IRP_CONTEXT Ctx);
