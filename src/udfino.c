@@ -690,6 +690,80 @@ UdfIallocRange(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG FirstBlk, ULONGLONG Count, 
     return UDF_OK;
 }
 
+/*
+ * Copy-on-write of file data about to be written over [Off, End): its
+ * recorded blocks that the file entries on the disk refer to (not
+ * allocated since the last commit) move to new blocks; the old ones are
+ * freed, which holds them until the commit. The parts of the first and
+ * last blocks the write does not cover are copied. With no room for a
+ * copy the write goes in place.
+ */
+UDF_STATUS
+UdfIcow(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Off, ULONGLONG End)
+{
+    ULONGLONG blk, last;
+    USHORT part;
+    BOOLEAN moved = FALSE;
+    UDF_STATUS st = UDF_OK;
+    if (Vol->Cow < UDF_COW_DATA || Vol->ReadOnly || End <= Off || Cached(I) || I->AdType == UDF_ICB_AD_IN_ICB)
+        return UDF_OK;
+    part = PartFor(Vol, I);
+    blk = Off >> Vol->BlockShift;
+    last = (End + Vol->BlockSize - 1) >> Vol->BlockShift;
+    while (blk < last) {
+        ULONG i = ExtFind(I, blk << Vol->BlockShift), run, n, newLbn, got, k, oldLbn;
+        ULONGLONG eStart, eEnd;
+        USHORT oldPart;
+        PUDF_EXT e;
+        if (i >= I->NExt) break;
+        e = &I->Ext[i];
+        eStart = e->Off >> Vol->BlockShift;
+        eEnd = (e->Off + e->Len + Vol->BlockSize - 1) >> Vol->BlockShift;
+        n = (ULONG)((eEnd < last ? eEnd : last) - blk);
+        if (e->Type != UDF_EXT_RECORDED) { blk += n; continue; }
+        oldPart = e->Part;
+        oldLbn = e->Lbn + (ULONG)(blk - eStart);
+        if (UdfRangesHas(&Vol->Fresh, oldPart, oldLbn, &run)) {
+            blk += n < run ? n : run;           /* new since the last commit: written in place */
+            continue;
+        }
+        if (run < n) n = run;
+        Vol->NoReclaim = TRUE;
+        st = UdfAlloc(Vol, part, Goal(Vol, I, blk, part), n, &newLbn, &got);
+        Vol->NoReclaim = FALSE;
+        if (st == UDF_DISK_FULL) { st = UDF_OK; break; }
+        if (!UDF_SUCCESS(st)) break;
+        for (k = 0; k < got && UDF_SUCCESS(st); k++) {
+            ULONGLONG b = blk + k, from, to, m;
+            ULONG r;
+            if ((b << Vol->BlockShift) >= Off && ((b + 1) << Vol->BlockShift) <= End) continue;
+            st = UdfTranslate(Vol, oldPart, oldLbn + k, &from, &r, &m);
+            if (UDF_SUCCESS(st)) st = UdfTranslate(Vol, part, newLbn + k, &to, &r, &m);
+            if (UDF_SUCCESS(st)) st = UdfReadAbs(Vol, from, 1, Vol->Scratch);
+            if (UDF_SUCCESS(st)) st = UdfWriteAbs(Vol, to, 1, Vol->Scratch);
+        }
+        if (UDF_SUCCESS(st) && (ExtSplit(Vol, I, blk) == (ULONG)-1 || ExtSplit(Vol, I, blk + got) == (ULONG)-1))
+            st = UDF_NO_MEMORY;
+        if (!UDF_SUCCESS(st)) {
+            (VOID)UdfFree(Vol, part, newLbn, got);  /* fresh: free again at once */
+            break;
+        }
+        NeedAdTypeFor(I, part);
+        e = &I->Ext[ExtFind(I, blk << Vol->BlockShift)];
+        e->Part = part;
+        e->Lbn = newLbn;
+        moved = TRUE;
+        st = UdfFree(Vol, oldPart, oldLbn, got);
+        if (!UDF_SUCCESS(st)) break;
+        blk += got;
+    }
+    if (moved) {
+        ExtTidy(Vol, I);
+        UdfIdirty(Vol, I);
+    }
+    return st;
+}
+
 UDF_STATUS
 UdfIappend(PUDF_VOL Vol, PUDF_INODE I, USHORT Part, ULONG Lbn, ULONG Bytes, UCHAR Type)
 {
@@ -791,16 +865,22 @@ UdfIsetSize(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Size)
             return UDF_OK;
         }
     }
-    if (Size < I->Size) {
-        ULONGLONG keep = (Size + Vol->BlockSize - 1) >> Vol->BlockShift;
-        st = UdfIfreeFrom(Vol, I, keep);
-        if (!UDF_SUCCESS(st)) return st;
-        /* the tail of the last block: zeros, so a later extension reads them */
-        if (Size & (Vol->BlockSize - 1)) {
+    if (Size != I->Size) {
+        /* shrinking: the blocks past the new end go; either way the last block's bytes past
+           the smaller size become zeros (a new block's tail holds what was there before) */
+        ULONGLONG at = Size < I->Size ? Size : I->Size;
+        if (Size < I->Size) {
+            st = UdfIfreeFrom(Vol, I, (Size + Vol->BlockSize - 1) >> Vol->BlockShift);
+            if (!UDF_SUCCESS(st)) return st;
+        }
+        if (at & (Vol->BlockSize - 1)) {
             ULONGLONG abs;
-            ULONG run, within = (ULONG)(Size & (Vol->BlockSize - 1));
+            ULONG run, within = (ULONG)(at & (Vol->BlockSize - 1));
             UCHAR kind;
-            st = UdfImap(Vol, I, Size >> Vol->BlockShift, &abs, &run, &kind);
+            /* (a copy of that block, with copy-on-write) */
+            st = Cached(I) ? UDF_OK : UdfIcow(Vol, I, at, (at | (Vol->BlockSize - 1)) + 1);
+            if (!UDF_SUCCESS(st)) return st;
+            st = UdfImap(Vol, I, at >> Vol->BlockShift, &abs, &run, &kind);
             if (UDF_SUCCESS(st) && kind == UDF_MAP_RECORDED) {
                 if (Cached(I)) {
                     PUDF_BUF b;
@@ -827,6 +907,18 @@ UdfIsetSize(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Size)
     return UDF_OK;
 }
 
+/* a block a write covers only in part, still a hole: given zeroed (its other bytes read as zeros) */
+static UDF_STATUS
+ZeroHoleBlock(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Blk)
+{
+    ULONGLONG abs;
+    ULONG run;
+    UCHAR kind;
+    UDF_STATUS st = UdfImap(Vol, I, Blk, &abs, &run, &kind);
+    if (!UDF_SUCCESS(st) || kind == UDF_MAP_RECORDED) return st;
+    return UdfIallocRange(Vol, I, Blk, 1, TRUE);
+}
+
 UDF_STATUS
 UdfIwriteData(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Off, ULONG Len, const VOID *Buf)
 {
@@ -851,7 +943,12 @@ UdfIwriteData(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Off, ULONG Len, const VOID *
     }
     {
         ULONGLONG first = Off >> Vol->BlockShift, last = (Off + Len - 1) >> Vol->BlockShift;
-        st = UdfIallocRange(Vol, I, first, last - first + 1, FALSE);
+        ULONG mask = Vol->BlockSize - 1;
+        st = UdfIcow(Vol, I, Off, Off + Len);
+        if (UDF_SUCCESS(st) && !Cached(I) && (Off & mask)) st = ZeroHoleBlock(Vol, I, first);
+        if (UDF_SUCCESS(st) && !Cached(I) && ((Off + Len) & mask) && (last != first || !(Off & mask)))
+            st = ZeroHoleBlock(Vol, I, last);
+        if (UDF_SUCCESS(st)) st = UdfIallocRange(Vol, I, first, last - first + 1, FALSE);
         if (!UDF_SUCCESS(st)) return st;
     }
     while (done < Len) {

@@ -697,6 +697,16 @@ UdnNonCachedIo (
     }
 
     if (Write && !UdnIsVfcb(Fcb) && Fcb->Runs == NULL) {
+        if (Vcb->Vol.Cow >= UDF_COW_DATA) {
+            /* what the disk's file entries refer to stays as it is until the commit */
+            UdnEngineEnter(Vcb);
+            Status = UfxCowRange(&Vcb->Vol, Fcb->Ino, &Fcb->Inode, (ULONGLONG)StartingVbo, (ULONGLONG)TransferEnd);
+            UdnForgetMapping(Fcb);
+            Status = UdnEngineLeave(Vcb, Status);
+            if (!NT_SUCCESS(Status)) {
+                return Status;
+            }
+        }
         if (StartingVbo & BlockMask) {
             Status = UdnPrepareEdge(Vcb, Fcb, StartingVbo);
         }

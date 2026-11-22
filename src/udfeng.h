@@ -153,6 +153,19 @@ typedef struct _UDF_BUF {
 #define UDF_INODE_HASH          512
 #define UDF_NO_MIRROR           (~(ULONGLONG)0)
 
+/* a set of block ranges (sorted, merged) */
+typedef struct _UDF_RANGE {
+    USHORT      Part;
+    ULONG       Lbn;
+    ULONG       Count;
+} UDF_RANGE, *PUDF_RANGE;
+
+typedef struct _UDF_RANGES {
+    PUDF_RANGE  R;
+    ULONG       N, Cap;
+    BOOLEAN     Lost;                       /* it outgrew its limit: some ranges are not in it */
+} UDF_RANGES, *PUDF_RANGES;
+
 typedef struct _UDF_VOL {
     PVOID       HostContext;
     /* the device: set by the host before UdfMount */
@@ -212,7 +225,24 @@ typedef struct _UDF_VOL {
     ULONG       AvoidLo, AvoidHi;
     PUCHAR      Scratch;                    /* one block */
     PUCHAR      Zero;                       /* one block of zeros */
+
+    /*
+     * Crash safety (set before UdfMount). UDF_COW_ORDERED: blocks freed are
+     * not used again until the commit that no longer refers to them is on
+     * the disk, and a commit writes the data, then the metadata, then the
+     * frees. UDF_COW_DATA as well: file data is never overwritten in place;
+     * a write to blocks the disk's file entries refer to goes to new blocks,
+     * so after a crash a file reads as it was at one commit or the next.
+     */
+    UCHAR       Cow;
+    UDF_RANGES  Fresh;                      /* allocated since the last commit */
+    UDF_RANGES  Pending;                    /* freed since the last commit, not free yet */
+    BOOLEAN     NoReclaim;                  /* a full disk fails instead of taking Pending */
 } UDF_VOL, *PUDF_VOL;
+
+#define UDF_COW_OFF             0
+#define UDF_COW_ORDERED         1
+#define UDF_COW_DATA            2
 
 /* a directory entry */
 typedef struct _UDF_DIRENT {
@@ -335,6 +365,11 @@ VOID        UdfISetMode(PUDF_INODE Inode, ULONG Mode);
 UDF_STATUS  UdfDirNext(PUDF_VOL Vol, PUDF_INODE Dir, ULONGLONG Cookie, PUDF_DIRENT Ent);   /* Cookie: offset to start at */
 UDF_STATUS  UdfDirLookup(PUDF_VOL Vol, PUDF_INODE Dir, const char *Name, ULONG Len, PUDF_DIRENT Ent);
 VOID        UdfDirIndexFree(PUDF_INODE Dir);
+/* copy-on-write: gives the recorded blocks of [Off, End) that the disk's file
+   entries refer to new ones (the parts of edge blocks outside it copied) */
+UDF_STATUS  UdfIcow(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG Off, ULONGLONG End);
+/* is Lbn in the set? Run: how many blocks from it are (in) or are not (out) */
+BOOLEAN     UdfRangesHas(PUDF_RANGES S, USHORT Part, ULONG Lbn, PULONG Run);
 UDF_STATUS  UdfDirParent(PUDF_VOL Vol, PUDF_INODE Dir, PUDF_LOC Parent);
 UDF_STATUS  UdfDirIsEmpty(PUDF_VOL Vol, PUDF_INODE Dir, PBOOLEAN Empty);
 UDF_STATUS  UdfDirSetChars(PUDF_VOL Vol, PUDF_INODE Dir, ULONGLONG Offset, UCHAR Set, UCHAR Clear);

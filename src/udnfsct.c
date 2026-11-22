@@ -167,6 +167,7 @@ UdnLoadVolume (
     Vcb->Vol.DeviceBytes = (ULONGLONG)Vcb->PartitionBytes;
     Vcb->Vol.DeviceSector = Vcb->SectorSize;
     Vcb->Vol.Optical = Vcb->Optical;
+    Vcb->Vol.Cow = UdnData.CopyOnWrite ? UDF_COW_DATA : UDF_COW_ORDERED;
     Vcb->Writing = FALSE;
 
     Status = UfxMount(&Vcb->Vol, ReadOnly);

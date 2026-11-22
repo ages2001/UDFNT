@@ -632,6 +632,7 @@ typedef struct _UDN_DATA {
     BOOLEAN         FollowLinks;    /* registry: follow symbolic links on open */
     BOOLEAN         CaseSensitive;  /* registry: exact-case lookups only */
     BOOLEAN         ShortNames;     /* registry: make up 8.3 names */
+    BOOLEAN         CopyOnWrite;    /* registry: file data never overwritten in place */
     BOOLEAN         Writable;       /* registry: allow writing at all */
     ULONG           DefaultUid, DefaultGid;
     ULONG           FileMode, DirMode;  /* permission bits of new files / dirs */

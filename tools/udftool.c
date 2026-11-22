@@ -538,6 +538,167 @@ StressDir(unsigned Seed, int Count)
     if (bad) exit(1);
 }
 
+/*
+ * cowtest SEED COUNT: crash safety. Files under /cw are created, overwritten
+ * in the middle, truncated and deleted, with a commit every few operations.
+ * Now and then the image is copied as the disk would be found after a power
+ * cut at that moment, and a second udftool checks that every file of the
+ * last commit reads back exactly as it was then. Holds with UDFTOOL_COW=2
+ * (data copy-on-write); without it overwrites in place and blocks freed and
+ * used again before the commit are expected to break it.
+ */
+typedef struct { char Path[64]; unsigned char *Data; unsigned long Size; int Alive; } COWFILE;
+#define CW_FILES 400
+
+static UDF_STATUS
+CwWrite(const char *Path, unsigned long Off, const unsigned char *B, unsigned long Len, int Create)
+{
+    PUDF_INODE I, P;
+    const char *leaf;
+    UDF_STATUS st = Walk(Path, &I, &P, &leaf);
+    if (Create) {
+        if (st != UDF_NOT_FOUND || !P) { if (UDF_SUCCESS(st)) { UdfIput(&Vol, I); UdfIput(&Vol, P); } return UDF_EXISTS; }
+        st = UdfCreate(&Vol, P, leaf, LeafLen(leaf), UDF_CREATE_FILE, 0644, 0, 0, NULL, 0, &I);
+        UdfIput(&Vol, P);
+        if (!UDF_SUCCESS(st)) return st;
+    } else {
+        if (!UDF_SUCCESS(st)) return st;
+        if (P) UdfIput(&Vol, P);
+    }
+    st = Len ? UdfIwriteData(&Vol, I, Off, (ULONG)Len, B) : UDF_OK;
+    UdfIput(&Vol, I);
+    return st;
+}
+
+static int
+CowVerify(const char *Manifest)
+{
+    FILE *f = fopen(Manifest, "r");
+    char path[256], local[512];
+    int bad = 0, n = 0;
+    if (!f) return 100;
+    while (fscanf(f, "%255s %511s", path, local) == 2) {
+        PUDF_INODE I;
+        size_t len;
+        unsigned char *want = Slurp(local, &len), *got;
+        ULONG g = 0;
+        UDF_STATUS st = Walk(path, &I, NULL, NULL);
+        n++;
+        if (!UDF_SUCCESS(st)) { printf("MISSING %s\n", path); bad++; free(want); continue; }
+        got = (unsigned char *)malloc(I->Size + 1);
+        st = I->Size ? UdfIread(&Vol, I, 0, (ULONG)I->Size, got, &g) : UDF_OK;
+        if (!UDF_SUCCESS(st) || I->Size != len || g != len || memcmp(got, want, len)) {
+            printf("DIFFERS %s (size %lu, was %lu)\n", path, (unsigned long)I->Size, (unsigned long)len);
+            bad++;
+        }
+        UdfIput(&Vol, I);
+        free(got);
+        free(want);
+    }
+    fclose(f);
+    printf("%d of %d files as committed\n", n - bad, n);
+    return bad > 100 ? 100 : bad;
+}
+
+static void
+CowTest(const char *Image, unsigned Seed, int Count)
+{
+    static COWFILE F[CW_FILES], C[CW_FILES];        /* now, and as of the last commit */
+    int op, i, crashes = 0, failed = 0, since = 0;
+    PUDF_INODE D, P;
+    const char *leaf;
+    char cmd[2048];
+    Rng = Seed;
+    if (UDF_SUCCESS(Walk("/cw", &D, &P, &leaf))) { UdfIput(&Vol, D); if (P) UdfIput(&Vol, P); }
+    else if (UDF_SUCCESS(UdfCreate(&Vol, P, leaf, LeafLen(leaf), UDF_CREATE_DIR, 0755, 0, 0, NULL, 0, &D))) { UdfIput(&Vol, D); UdfIput(&Vol, P); }
+    Commit();
+    for (op = 0; op < Count; op++) {
+        int k = (int)(Rand() % CW_FILES), kind = (int)(Rand() % 10);
+        COWFILE *x = &F[k];
+        UDF_STATUS st = UDF_OK;
+        if (!x->Alive) {
+            unsigned long n = (Rand() % 3 == 0) ? Rand() % 200000 : Rand() % 6000, j;
+            x->Data = (unsigned char *)realloc(x->Data, n + 1);
+            for (j = 0; j < n; j++) x->Data[j] = (unsigned char)Rand();
+            sprintf(x->Path, "/cw/f%d_%d", k, op);
+            st = CwWrite(x->Path, 0, x->Data, n, 1);
+            if (UDF_SUCCESS(st)) { x->Size = n; x->Alive = 1; }
+        } else if (kind < 5) {
+            /* overwrite (and perhaps extend) in the middle */
+            unsigned long off = x->Size ? Rand() % (x->Size + 1) : 0, n = 1 + Rand() % 70000, j;
+            unsigned char *b = (unsigned char *)malloc(n);
+            for (j = 0; j < n; j++) b[j] = (unsigned char)Rand();
+            st = CwWrite(x->Path, off, b, n, 0);
+            if (UDF_SUCCESS(st)) {
+                if (off + n > x->Size) { x->Data = (unsigned char *)realloc(x->Data, off + n + 1); x->Size = off + n; }
+                memcpy(x->Data + off, b, n);
+            }
+            free(b);
+        } else if (kind < 7) {
+            PUDF_INODE I;
+            st = Walk(x->Path, &I, &P, &leaf);
+            if (UDF_SUCCESS(st)) {
+                UdfIput(&Vol, I);
+                st = UdfUnlink(&Vol, P, leaf, LeafLen(leaf), FALSE);
+                UdfIput(&Vol, P);
+                if (UDF_SUCCESS(st)) x->Alive = 0;
+            }
+        } else {
+            PUDF_INODE I;
+            unsigned long ns = Rand() % (x->Size + 4096), j;
+            st = Walk(x->Path, &I, NULL, NULL);
+            if (UDF_SUCCESS(st)) {
+                st = UdfIsetSize(&Vol, I, ns);
+                UdfIput(&Vol, I);
+                if (UDF_SUCCESS(st)) {
+                    x->Data = (unsigned char *)realloc(x->Data, ns + 1);
+                    for (j = x->Size; j < ns; j++) x->Data[j] = 0;
+                    x->Size = ns;
+                }
+            }
+        }
+        if (getenv("CWDEBUG") && strstr(x->Path, getenv("CWDEBUG"))) fprintf(stderr, "op %d kind %d %s alive %d size %lu st %lx\n", op, kind, x->Path, x->Alive, x->Size, (unsigned long)st);
+        if (!UDF_SUCCESS(st) && st != UDF_DISK_FULL) Die("cowtest op", st);
+        if (++since >= 8 + (int)(Rand() % 8)) {
+            Commit();
+            if (getenv("CWDEBUG")) fprintf(stderr, "commit at %d\n", op);
+            for (i = 0; i < CW_FILES; i++) {
+                C[i].Alive = F[i].Alive;
+                C[i].Size = F[i].Size;
+                strcpy(C[i].Path, F[i].Path);
+                C[i].Data = (unsigned char *)realloc(C[i].Data, F[i].Size + 1);
+                if (F[i].Alive) memcpy(C[i].Data, F[i].Data, F[i].Size);
+            }
+            since = 0;
+        } else if (Rand() % 6 == 0) {
+            /* the power goes now */
+            FILE *m;
+            int rc;
+            sprintf(cmd, "cp --sparse=always '%s' '%s.crash'", Image, Image);
+            if (system(cmd) != 0) Die("cp", UDF_IO_ERROR);
+            sprintf(cmd, "%s.manifest", Image);
+            m = fopen(cmd, "w");
+            for (i = 0; i < CW_FILES; i++) {
+                if (!C[i].Alive) continue;
+                sprintf(cmd, "%s.c%d", Image, i);
+                { FILE *o = fopen(cmd, "wb"); fwrite(C[i].Data, 1, C[i].Size, o); fclose(o); }
+                fprintf(m, "%s %s\n", C[i].Path, cmd);
+            }
+            fclose(m);
+            sprintf(cmd, "UDFTOOL_COW= '/proc/%d/exe' '%s.crash' cowverify '%s.manifest' > '%s.out'", (int)getpid(), Image, Image, Image);
+            rc = system(cmd);
+            crashes++;
+            if (getenv("CWDEBUG")) fprintf(stderr, "crash at %d rc %d\n", op, rc);
+            if (rc != 0) {
+                failed++;
+                if (failed <= 3) { sprintf(cmd, "grep -v ' as committed' '%s.out' | head -5", Image); (void)!system(cmd); }
+            }
+        }
+    }
+    Commit();
+    printf("cowtest: %d crashes, %d with files not as committed\n", crashes, failed);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -547,10 +708,13 @@ main(int argc, char **argv)
     if (argc < 3) { fprintf(stderr, "usage: udftool IMAGE COMMAND ...\n"); return 2; }
     cmd = argv[2];
     ro = !strcmp(cmd, "info") || !strcmp(cmd, "ls") || !strcmp(cmd, "lsr") || !strcmp(cmd, "cat") ||
-         !strcmp(cmd, "get") || !strcmp(cmd, "getr") || !strcmp(cmd, "readlink") || !strcmp(cmd, "stat");
+         !strcmp(cmd, "get") || !strcmp(cmd, "getr") || !strcmp(cmd, "readlink") || !strcmp(cmd, "stat") ||
+         !strcmp(cmd, "cowverify");
     if (!UimgOpen(&Img, argv[1], -1, ro)) { fprintf(stderr, "cannot open %s\n", argv[1]); return 1; }
     Vol.DeviceBytes = Img.Size;
     Vol.SectorSize = 512;
+    /* UDFTOOL_COW=1|2: the driver's crash-safe modes (UDF_COW_ORDERED, UDF_COW_DATA) */
+    if (getenv("UDFTOOL_COW")) Vol.Cow = (UCHAR)atoi(getenv("UDFTOOL_COW"));
     st = UdfMount(&Vol, (BOOLEAN)ro);
     if (!UDF_SUCCESS(st)) Die("mount", st);
     if (!ro && Vol.ReadOnly) { fprintf(stderr, "read-only: %s\n", Vol.ReadOnlyWhy ? Vol.ReadOnlyWhy : "?"); return 1; }
@@ -708,6 +872,15 @@ main(int argc, char **argv)
         st = UdfChangeBegin(&Vol);
         if (!UDF_SUCCESS(st)) Die("begin", st);
         StressDir((unsigned)atoi(argv[3]), atoi(argv[4]));
+    } else if (!strcmp(cmd, "cowverify")) {
+        int bad = CowVerify(argv[3]);
+        UdfUnmount(&Vol);
+        UimgClose(&Img);
+        return bad;
+    } else if (!strcmp(cmd, "cowtest")) {
+        st = UdfChangeBegin(&Vol);
+        if (!UDF_SUCCESS(st)) Die("begin", st);
+        CowTest(argv[1], (unsigned)atoi(argv[3]), atoi(argv[4]));
     } else if (!strcmp(cmd, "stress")) {
         st = UdfChangeBegin(&Vol);
         if (!UDF_SUCCESS(st)) Die("begin", st);

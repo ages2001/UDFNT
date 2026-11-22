@@ -157,6 +157,7 @@ typedef struct _UFX_VOL {
     ULONGLONG   DeviceBytes;
     ULONG       DeviceSector;
     BOOLEAN     Optical;
+    UCHAR       Cow;                    /* UDF_COW_*: crash safety */
 
     ULONG       BlockSize;              /* the logical block size */
     ULONG       BlockShift;
@@ -240,6 +241,7 @@ UFX_STATUS  UfxGetFileBlock(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode, ULONGLONG
                             PULONGLONG Disk, PBOOLEAN Fresh);
 /* gives [FirstBlk, FirstBlk+Count) disk space where it has none (prepared files) */
 UFX_STATUS  UfxAllocateRange(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode, ULONGLONG FirstBlk, ULONGLONG Count);
+UFX_STATUS  UfxCowRange(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode, ULONGLONG Off, ULONGLONG End);
 UFX_STATUS  UfxUninline(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode);
 UFX_STATUS  UfxTruncateBlocks(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode, ULONGLONG NewBlocks);
 /* the device blocks of the other copies of a data block (DUP data) */

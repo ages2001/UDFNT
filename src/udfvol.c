@@ -519,8 +519,154 @@ MetaReserved(PUDF_VOL V, PUDF_PMAP M, ULONG Lbn)
                      (M->MetaBitmapLbn != 0xFFFFFFFF && a == base + M->MetaBitmapLbn));
 }
 
+/* ---- block range sets (copy-on-write bookkeeping) ------------------------------------ */
+#define UDF_RANGES_MAX  65536               /* past it a set gives up ranges (Lost) */
+
+/* the first range not wholly before (Part, Lbn) */
+static ULONG
+RangeFind(PUDF_RANGES S, USHORT Part, ULONG Lbn)
+{
+    ULONG lo = 0, hi = S->N;
+    while (lo < hi) {
+        ULONG mid = (lo + hi) / 2;
+        PUDF_RANGE r = &S->R[mid];
+        if (r->Part < Part || (r->Part == Part && r->Lbn + r->Count <= Lbn)) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+static BOOLEAN
+RangeInsertAt(PUDF_RANGES S, ULONG i, USHORT Part, ULONG Lbn, ULONG Count)
+{
+    if (S->N == S->Cap) {
+        ULONG cap = S->Cap ? S->Cap * 2 : 64;
+        PUDF_RANGE n;
+        if (S->Cap >= UDF_RANGES_MAX || !(n = (PUDF_RANGE)UdfHostAlloc(cap * sizeof(UDF_RANGE)))) {
+            S->Lost = TRUE;
+            return FALSE;
+        }
+        if (S->R) { UdfMemCopy(n, S->R, S->N * sizeof(UDF_RANGE)); UdfHostFree(S->R); }
+        S->R = n;
+        S->Cap = cap;
+    }
+    UdfMemMove(&S->R[i + 1], &S->R[i], (S->N - i) * sizeof(UDF_RANGE));
+    S->R[i].Part = Part;
+    S->R[i].Lbn = Lbn;
+    S->R[i].Count = Count;
+    S->N++;
+    return TRUE;
+}
+
+static BOOLEAN
+RangesAdd(PUDF_RANGES S, USHORT Part, ULONG Lbn, ULONG Count)
+{
+    ULONG i = RangeFind(S, Part, Lbn), j, lo = Lbn, hi = Lbn + Count;
+    if (i > 0 && S->R[i - 1].Part == Part && S->R[i - 1].Lbn + S->R[i - 1].Count == Lbn) i--;
+    for (j = i; j < S->N && S->R[j].Part == Part && S->R[j].Lbn <= hi; j++) {
+        if (S->R[j].Lbn < lo) lo = S->R[j].Lbn;
+        if (S->R[j].Lbn + S->R[j].Count > hi) hi = S->R[j].Lbn + S->R[j].Count;
+    }
+    if (j > i) {
+        S->R[i].Lbn = lo;
+        S->R[i].Count = hi - lo;
+        UdfMemMove(&S->R[i + 1], &S->R[j], (S->N - j) * sizeof(UDF_RANGE));
+        S->N -= j - i - 1;
+        return TRUE;
+    }
+    return RangeInsertAt(S, i, Part, lo, hi - lo);
+}
+
+static VOID
+RangesRemove(PUDF_RANGES S, USHORT Part, ULONG Lbn, ULONG Count)
+{
+    ULONG i = RangeFind(S, Part, Lbn), end = Lbn + Count;
+    while (i < S->N && S->R[i].Part == Part && S->R[i].Lbn < end) {
+        PUDF_RANGE r = &S->R[i];
+        ULONG rs = r->Lbn, re = r->Lbn + r->Count;
+        if (rs < Lbn && re > end) {
+            r->Count = Lbn - rs;
+            (VOID)RangeInsertAt(S, i + 1, Part, end, re - end);    /* lost: no longer known fresh, which is safe */
+            return;
+        }
+        if (rs < Lbn) { r->Count = Lbn - rs; i++; continue; }
+        if (re > end) { r->Lbn = end; r->Count = re - end; return; }
+        UdfMemMove(&S->R[i], &S->R[i + 1], (S->N - i - 1) * sizeof(UDF_RANGE));
+        S->N--;
+    }
+}
+
+BOOLEAN
+UdfRangesHas(PUDF_RANGES S, USHORT Part, ULONG Lbn, PULONG Run)
+{
+    ULONG i = RangeFind(S, Part, Lbn);
+    if (i < S->N && S->R[i].Part == Part && S->R[i].Lbn <= Lbn) {
+        *Run = S->R[i].Lbn + S->R[i].Count - Lbn;
+        return TRUE;
+    }
+    *Run = (i < S->N && S->R[i].Part == Part) ? S->R[i].Lbn - Lbn : 0xFFFFFFFF;
+    return FALSE;
+}
+
+static VOID
+RangesFree(PUDF_RANGES S)
+{
+    if (S->R) UdfHostFree(S->R);
+    S->R = NULL;
+    S->N = S->Cap = 0;
+    S->Lost = FALSE;
+}
+
+/* blocks really freed: in the bitmap, the count, the hint */
+static UDF_STATUS
+FreeNow(PUDF_VOL V, PUDF_PMAP M, ULONG Lbn, ULONG Count)
+{
+    UDF_STATUS st = SetBits(V, M, Lbn, Count, TRUE);
+    if (!UDF_SUCCESS(st)) return st;
+    if (M->FreeKnown) M->Free += Count;
+    if (Lbn < M->Hint) M->Hint = Lbn;
+    V->Changed = TRUE;
+    return UDF_OK;
+}
+
+/* the frees held back (of partition Part, or all with Part ~0) take effect */
+static UDF_STATUS
+ReleasePending(PUDF_VOL V, USHORT Part, PBOOLEAN Any)
+{
+    ULONG r = 0, w = 0;
+    UDF_STATUS st = UDF_OK;
+    *Any = FALSE;
+    for (r = 0; r < V->Pending.N; r++) {
+        PUDF_RANGE x = &V->Pending.R[r];
+        if ((Part == (USHORT)~0 || x->Part == Part) && UDF_SUCCESS(st)) {
+            st = FreeNow(V, &V->Map[x->Part], x->Lbn, x->Count);
+            if (UDF_SUCCESS(st)) { *Any = TRUE; continue; }
+        }
+        V->Pending.R[w++] = *x;
+    }
+    V->Pending.N = w;
+    if (!w) V->Pending.Lost = FALSE;
+    return st;
+}
+
+static UDF_STATUS AllocIn(PUDF_VOL Vol, USHORT Part, ULONG Goal, ULONG Want, PULONG Lbn, PULONG Got);
+
 UDF_STATUS
 UdfAlloc(PUDF_VOL Vol, USHORT Part, ULONG Goal, ULONG Want, PULONG Lbn, PULONG Got)
+{
+    UDF_STATUS st = AllocIn(Vol, Part, Goal, Want, Lbn, Got);
+    if (st == UDF_DISK_FULL && Vol->Cow && !Vol->NoReclaim && Part < Vol->NMaps) {
+        /* full but for blocks held back: a full disk weighs more than the crash safety */
+        BOOLEAN any;
+        UDF_STATUS s = ReleasePending(Vol, Part, &any);
+        if (UDF_SUCCESS(s) && any) st = AllocIn(Vol, Part, Goal, Want, Lbn, Got);
+    }
+    if (UDF_SUCCESS(st) && Vol->Cow) (VOID)RangesAdd(&Vol->Fresh, Part, *Lbn, *Got);
+    return st;
+}
+
+static UDF_STATUS
+AllocIn(PUDF_VOL Vol, USHORT Part, ULONG Goal, ULONG Want, PULONG Lbn, PULONG Got)
 {
     PUDF_PMAP M;
     ULONG pass, lbn, from, to, len, best = 0, bestAt = 0;
@@ -629,6 +775,7 @@ UdfAllocAligned(PUDF_VOL Vol, USHORT Part, ULONG Lo, ULONG Hi, ULONG Count, ULON
             M->Free -= Count;
             *Lbn = p;
             Vol->Changed = TRUE;
+            if (Vol->Cow) (VOID)RangesAdd(&Vol->Fresh, Part, p, Count);
             return UDF_OK;
         }
         /* past the used block that ended the run, to the next aligned start */
@@ -664,11 +811,29 @@ UdfFree(PUDF_VOL Vol, USHORT Part, ULONG Lbn, ULONG Count)
     if (!M->HasBitmap) return UDF_READ_ONLY;
     if (Lbn >= M->BitmapBits || Count > M->BitmapBits - Lbn) return UDF_CORRUPT;
     UdfBufForget(Vol, Part, Lbn, Count);
-    st = SetBits(Vol, M, Lbn, Count, TRUE);
-    if (!UDF_SUCCESS(st)) return st;
-    if (M->FreeKnown) M->Free += Count;
-    if (Lbn < M->Hint) M->Hint = Lbn;
-    Vol->Changed = TRUE;
+    if (!Vol->Cow) return FreeNow(Vol, M, Lbn, Count);
+    /*
+     * Blocks allocated since the last commit are no part of what the disk
+     * holds: free at once. The others stay in use until the next commit
+     * is on the disk, so that what the disk holds keeps its blocks.
+     */
+    while (Count) {
+        ULONG run;
+        BOOLEAN fresh = UdfRangesHas(&Vol->Fresh, Part, Lbn, &run);
+        if (run > Count) run = Count;
+        if (fresh) {
+            RangesRemove(&Vol->Fresh, Part, Lbn, run);
+            st = FreeNow(Vol, M, Lbn, run);
+        } else if (RangesAdd(&Vol->Pending, Part, Lbn, run)) {
+            Vol->Changed = TRUE;
+            st = UDF_OK;
+        } else {
+            st = FreeNow(Vol, M, Lbn, run);         /* too many held back: this one goes now */
+        }
+        if (!UDF_SUCCESS(st)) return st;
+        Lbn += run;
+        Count -= run;
+    }
     return UDF_OK;
 }
 
@@ -879,10 +1044,24 @@ UdfCommit(PUDF_VOL Vol)
     UDF_STATUS st;
     if (Vol->ReadOnly) return UDF_OK;
     if (!Vol->Changed && !Vol->DirtyBlocks && !Vol->LvidOpen) return UDF_OK;
-    st = UdfIflushAll(Vol);
+    /* the file data first: the entries about to be written refer to it */
+    st = Vol->Cow ? UdfHostFlush(Vol) : UDF_OK;
+    if (UDF_SUCCESS(st)) st = UdfIflushAll(Vol);
     if (UDF_SUCCESS(st)) st = RetagBitmaps(Vol);
     if (UDF_SUCCESS(st)) st = UdfBufFlush(Vol);
     if (UDF_SUCCESS(st)) st = UdfHostFlush(Vol);
+    if (UDF_SUCCESS(st) && Vol->Cow) {
+        /* the disk now refers to the new blocks only: the old ones are free, nothing is fresh */
+        BOOLEAN any;
+        Vol->Fresh.N = 0;
+        Vol->Fresh.Lost = FALSE;
+        st = ReleasePending(Vol, (USHORT)~0, &any);
+        if (UDF_SUCCESS(st) && any) {
+            st = RetagBitmaps(Vol);
+            if (UDF_SUCCESS(st)) st = UdfBufFlush(Vol);
+            if (UDF_SUCCESS(st)) st = UdfHostFlush(Vol);
+        }
+    }
     if (UDF_SUCCESS(st) && Vol->Lvid) st = WriteLvid(Vol, UDF_LVID_CLOSE);
     if (UDF_SUCCESS(st)) st = UdfHostFlush(Vol);
     if (UDF_SUCCESS(st)) Vol->Changed = FALSE;
@@ -1216,6 +1395,8 @@ UdfUnmount(PUDF_VOL Vol)
     }
     UdfIdropAll(Vol);
     UdfBufDropAll(Vol);
+    RangesFree(&Vol->Fresh);
+    RangesFree(&Vol->Pending);
     FreeMaps(Vol);
     if (Vol->Lvid) UdfHostFree(Vol->Lvid);
     if (Vol->Scratch) UdfHostFree(Vol->Scratch);
@@ -1238,6 +1419,7 @@ UdfMount(PUDF_VOL Vol, BOOLEAN ReadOnly)
         ULONG ss = Vol->SectorSize, bm = Vol->BufMax, im = Vol->InoMax;
         ULONGLONG db = Vol->DeviceBytes;
         BOOLEAN opt = Vol->Optical;
+        UCHAR cow = Vol->Cow;
         if (ss && B < ss) continue;
         step = B < UDF_VSD_SIZE ? UDF_VSD_SIZE : B;
         if (!HasVrs(Vol, step, tmp)) continue;
@@ -1255,7 +1437,7 @@ UdfMount(PUDF_VOL Vol, BOOLEAN ReadOnly)
         UdfUnmount(Vol);
         UdfMemZero(Vol, sizeof(*Vol));
         Vol->HostContext = host; Vol->SectorSize = ss; Vol->DeviceBytes = db; Vol->Optical = opt;
-        Vol->BufMax = bm; Vol->InoMax = im;
+        Vol->BufMax = bm; Vol->InoMax = im; Vol->Cow = cow;
         if (st != UDF_UNRECOGNIZED) return st;
     }
     return st;

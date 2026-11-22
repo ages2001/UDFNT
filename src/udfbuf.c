@@ -70,7 +70,12 @@ Trim(PUDF_VOL V)
     while (V->BufCount > V->BufMax && B) {
         P = B->Prev;
         if (B->Refs == 0) {
-            if (B->Dirty && !UDF_SUCCESS(WriteBuf(V, B))) { B = P; continue; }
+            if (B->Dirty) {
+                if (!UDF_SUCCESS(WriteBuf(V, B))) { B = P; continue; }
+                /* metadata on the disk before a commit may refer to blocks allocated since
+                   the last one: none counts as fresh any more (copy-on-write) */
+                V->Fresh.N = 0;
+            }
             LruUnlink(V, B);
             Unhash(V, B);
             UdfHostFree(B->Data);

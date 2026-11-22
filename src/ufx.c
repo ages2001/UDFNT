@@ -181,6 +181,7 @@ UfxMount(PUFX_VOL Vol, BOOLEAN ReadOnly)
     U->Optical = Vol->Optical;
     U->BufMax = 4096;
     U->InoMax = 2048;
+    U->Cow = Vol->Cow;
     st = UdfMount(U, ReadOnly);
     if (!UDF_SUCCESS(st)) return st;
     Vol->BlockSize = U->BlockSize;
@@ -629,6 +630,22 @@ UfxAllocateRange(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode, ULONGLONG FirstBlk, 
     if (!UDF_SUCCESS(st)) return CHANGE_END(Vol, st);
     /* blocks larger than a page: the cache writes them a page at a time, the rest must be zeros */
     st = UdfIallocRange(V2U(Vol), I, FirstBlk, Count, (BOOLEAN)(Vol->BlockSize > 4096));
+    UdfIput(V2U(Vol), I);
+    if (UDF_SUCCESS(st)) Refresh(Vol, Ino, Inode);
+    return CHANGE_END(Vol, st);
+}
+
+/* copy-on-write of what a write to [Off, End) of the file is about to overwrite */
+UFX_STATUS
+UfxCowRange(PUFX_VOL Vol, ULONG Ino, PUFX_INODE Inode, ULONGLONG Off, ULONGLONG End)
+{
+    PUDF_INODE I;
+    UDF_STATUS st;
+    if (V2U(Vol)->Cow < UDF_COW_DATA) return UFX_OK;
+    CHANGE_BEGIN(Vol);
+    st = Get(Vol, Ino, &I);
+    if (!UDF_SUCCESS(st)) return CHANGE_END(Vol, st);
+    st = UdfIcow(V2U(Vol), I, Off, End);
     UdfIput(V2U(Vol), I);
     if (UDF_SUCCESS(st)) Refresh(Vol, Ino, Inode);
     return CHANGE_END(Vol, st);

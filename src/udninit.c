@@ -13,6 +13,10 @@
  *                                   (an exact match first), 1: exact only
  *   ShortNames         (REG_DWORD)  1 or missing: files get Windows-style 8.3
  *                                   names (DOCUME~1), 0: none
+ *   CopyOnWrite        (REG_DWORD)  1: file data is never overwritten in place:
+ *                                   after a crash a file is as it was at one
+ *                                   commit or the next (0 or missing: in place).
+ *                                   Freed blocks always wait for the commit.
  *   DefaultUid, DefaultGid (REG_DWORD)  owner of new files (0 = root)
  *   FileMode, DirMode  (REG_DWORD)  permissions of new files (0644) and
  *                                   directories (0755)
@@ -95,6 +99,7 @@ UdnLoadSettings (
     UdnData.FollowLinks = (BOOLEAN)(UdnQueryDword(L"FollowSymlinks", 1) != 0);
     UdnData.CaseSensitive = (BOOLEAN)(UdnQueryDword(L"CaseSensitive", 0) != 0);
     UdnData.ShortNames = (BOOLEAN)(UdnQueryDword(L"ShortNames", 1) != 0);
+    UdnData.CopyOnWrite = (BOOLEAN)(UdnQueryDword(L"CopyOnWrite", 0) != 0);
     UdnData.DefaultUid = UdnQueryDword(L"DefaultUid", 0);
     UdnData.DefaultGid = UdnQueryDword(L"DefaultGid", 0);
     UdnData.FileMode = UdnQueryDword(L"FileMode", 0644) & 07777;
