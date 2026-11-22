@@ -269,7 +269,7 @@ UdnLockUserBuffer (
 {
     PMDL Mdl;
     UDN_PROBE Probe;
-    NTSTATUS Status = STATUS_SUCCESS;
+    NTSTATUS Status = STATUS_SUCCESS, Code;
 
     if (Irp->MdlAddress != NULL) {
         return STATUS_SUCCESS;
@@ -283,8 +283,10 @@ UdnLockUserBuffer (
     Probe.Mdl = Mdl;
     Probe.Mode = Irp->RequestorMode;
     Probe.Operation = Operation;
-    if (!NT_SUCCESS(UdnTryCall(UdnProbeBody, &Probe, FALSE))) {
-        Status = STATUS_INVALID_USER_BUFFER;
+    Code = UdnTryCall(UdnProbeBody, &Probe, FALSE);
+    if (!NT_SUCCESS(Code)) {
+        /* a bad buffer, or no memory to lock it in (a small machine, a big transfer) */
+        Status = UdnExceptionStatus(Code);
     }
 
     if (!NT_SUCCESS(Status)) {
@@ -786,6 +788,72 @@ UdnNonCachedIo (
         RtlZeroMemory(Buffer + ZeroOffset, ByteCount - ZeroOffset);
     }
 
+    return Status;
+}
+
+/*
+ * A non-cached read or write from a user's buffer. The buffer is locked
+ * whole when it can be; when that fails for want of memory (ATTO's 8 MB
+ * transfers, four at a time, on a 64 MB machine) it goes a piece at a time,
+ * each piece locked only while it moves.
+ */
+#define UDN_LOCK_PIECE  0x100000
+
+NTSTATUS
+UdnNonCachedUserIo (
+    PUDN_IRP_CONTEXT Ctx,
+    PUDN_FCB Fcb,
+    UCHAR MajorFunction,
+    LONGLONG StartingVbo,
+    ULONG ByteCount,
+    LONGLONG ValidData
+    )
+{
+    PIRP Irp = Ctx->Irp;
+    LOCK_OPERATION Operation = (MajorFunction == IRP_MJ_READ) ? IoWriteAccess : IoReadAccess;
+    ULONG Done = 0;
+    NTSTATUS Status;
+
+    if (Irp->MdlAddress != NULL) {
+        return UdnNonCachedIo(Ctx, Fcb, MajorFunction, StartingVbo, ByteCount, ValidData);
+    }
+    Status = UdnLockUserBuffer(Irp, Operation, ByteCount);
+    if (NT_SUCCESS(Status)) {
+        return UdnNonCachedIo(Ctx, Fcb, MajorFunction, StartingVbo, ByteCount, ValidData);
+    }
+    if (Status == STATUS_INVALID_USER_BUFFER || ByteCount <= UDN_LOCK_PIECE) {
+        return Status;
+    }
+
+    Status = STATUS_SUCCESS;
+    while (Done < ByteCount && NT_SUCCESS(Status)) {
+        ULONG Piece = ByteCount - Done;
+        PMDL Mdl;
+        UDN_PROBE Probe;
+        NTSTATUS Code;
+
+        if (Piece > UDN_LOCK_PIECE) {
+            Piece = UDN_LOCK_PIECE;
+        }
+        Mdl = IoAllocateMdl((PUCHAR)Irp->UserBuffer + Done, Piece, FALSE, FALSE, NULL);
+        if (Mdl == NULL) {
+            return STATUS_INSUFFICIENT_RESOURCES;
+        }
+        Probe.Mdl = Mdl;
+        Probe.Mode = Irp->RequestorMode;
+        Probe.Operation = Operation;
+        Code = UdnTryCall(UdnProbeBody, &Probe, FALSE);
+        if (!NT_SUCCESS(Code)) {
+            IoFreeMdl(Mdl);
+            return UdnExceptionStatus(Code);
+        }
+        Irp->MdlAddress = Mdl;
+        Status = UdnNonCachedIo(Ctx, Fcb, MajorFunction, StartingVbo + Done, Piece, ValidData);
+        Irp->MdlAddress = NULL;
+        MmUnlockPages(Mdl);
+        IoFreeMdl(Mdl);
+        Done += Piece;
+    }
     return Status;
 }
 

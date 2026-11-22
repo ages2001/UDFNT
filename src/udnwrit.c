@@ -500,12 +500,7 @@ UdnWriteFile (
                 }
             }
 
-            Status = UdnLockUserBuffer(Irp, IoReadAccess, ByteCount);
-            if (!NT_SUCCESS(Status)) {
-                __leave;
-            }
-
-            Status = UdnNonCachedIo(Ctx, Fcb, IRP_MJ_WRITE, StartingByte.QuadPart, ByteCount, 0);
+            Status = UdnNonCachedUserIo(Ctx, Fcb, IRP_MJ_WRITE, StartingByte.QuadPart, ByteCount, 0);
         }
 
         if (!NT_SUCCESS(Status)) {

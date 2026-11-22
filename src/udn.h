@@ -804,6 +804,7 @@ NTSTATUS UdnDeviceIoctl(PDEVICE_OBJECT Device, ULONG IoControlCode, PVOID InputB
                         BOOLEAN OverrideVerify, PULONG Information);
 NTSTATUS UdnFlushDevice(PUDN_VCB Vcb);
 NTSTATUS UdnLockUserBuffer(PIRP Irp, LOCK_OPERATION Operation, ULONG Length);
+NTSTATUS UdnNonCachedUserIo(PUDN_IRP_CONTEXT Ctx, PUDN_FCB Fcb, UCHAR MajorFunction, LONGLONG StartingVbo, ULONG ByteCount, LONGLONG ValidData);
 PVOID    UdnMapUserBuffer(PIRP Irp);
 NTSTATUS UdnNonCachedIo(PUDN_IRP_CONTEXT Ctx, PUDN_FCB Fcb, UCHAR MajorFunction,
                         LONGLONG StartingVbo, ULONG ByteCount, LONGLONG ValidData);

@@ -262,14 +262,12 @@ UdnReadFile (
             }
 
             if (!PagingIo) {
-                Status = UdnLockUserBuffer(Irp, IoWriteAccess, Transfer);
-                if (!NT_SUCCESS(Status)) {
-                    __leave;
-                }
+                Status = UdnNonCachedUserIo(Ctx, Fcb, IRP_MJ_READ, StartingByte.QuadPart, Transfer,
+                                            Fcb->Header.ValidDataLength.QuadPart);
+            } else {
+                Status = UdnNonCachedIo(Ctx, Fcb, IRP_MJ_READ, StartingByte.QuadPart, Transfer,
+                                         Fcb->Header.ValidDataLength.QuadPart);
             }
-
-            Status = UdnNonCachedIo(Ctx, Fcb, IRP_MJ_READ, StartingByte.QuadPart, Transfer,
-                                     Fcb->Header.ValidDataLength.QuadPart);
         }
 
         if (NT_SUCCESS(Status)) {
