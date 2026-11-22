@@ -136,6 +136,30 @@ too (as network drives), and in Windows 1.0x / 2.x as well.
   (standard input / output redirected to a file keep no file table entry), and gives its
   start-up code back: the resident part is its code and data only.
 
+### Windows for Workgroups 3.11 and 32-bit file access
+
+On Windows for Workgroups 3.11 UDF volumes are reached through `WINUDF.EXE`, the same
+real-mode redirector as on DOS and Windows 3.0 / 3.1: the drive appears inside Windows as a
+network drive and File Manager, the common dialogs and DOS boxes use it. This works whether
+or not WfW's **32-bit file access** is turned on: with it on, `VFAT` gives the FAT system
+drive the protected-mode path while UDF drives keep going through `WINUDF.EXE` (tested in
+File Manager with `32BitFileAccess=on`, `vfat.386` and `ios.386` loaded and a UDF disk on
+E:). So enable 32-bit file access for speed on your FAT drives if you like; it does not
+interfere with UDF.
+
+A native 32-bit (protected-mode) IFS file-system driver for UDF — what `WINUDF.VXD` is on
+Windows 95 / 98 / ME (§3) — is **not** provided for WfW 3.11. Its IFS Manager is the first
+one Microsoft shipped and differs from the Windows 95 one that `WINUDF.VXD` is built for:
+IFSMgr answers on VMM device id `0484h`, not the `0040h` of Windows 95 and later; several of
+its service ordinals differ (for example the BCS<->Unicode and time-zone helpers), the I/O
+Supervisor's driver registration differs, and WfW 3.11's IFSMgr was built around `VFAT` and
+the network redirector rather than third-party local file systems. `WINUDF.VXD` now declares
+DDB SDK version 3.0A so WfW 3.11 loads it instead of rejecting it as a damaged device file,
+but on WfW 3.11 it finds that its IFS Manager is not the one it needs and does nothing; UDF
+there is served by `WINUDF.EXE`. (These device-id and ordinal values were found by running
+WfW 3.11 under QEMU and reading its `IFSMGR.386` / `VFAT.386`; a future WfW-specific FSD
+would remap them.)
+
 ## 3. Windows 95 / 98 / ME: WINUDF.VXD
 
 Loaded by `device=WINUDF.VXD` in the `[386Enh]` section of `SYSTEM.INI` (the file is in
@@ -223,12 +247,17 @@ host); INSTUDF / UNINUDF in DOS / Windows 3.1 without duplicate entries.
   Supervisor); CD / DVD and disks work.
 * On Windows 95/98/ME names with Unicode letters that have no counterpart in the ANSI code
   page reach programs with `?`; such files open by their 8.3 names.
+* On Windows for Workgroups 3.11 UDF is served by the real-mode `WINUDF.EXE`, not by a
+  protected-mode IFS driver; WfW 3.11's IFS Manager differs too much from the Windows 95 one
+  `WINUDF.VXD` targets (see §2, "Windows for Workgroups 3.11 and 32-bit file access").
 * Windows ME was not tried.
 
 ## Version history
 
 **2.0 (22 November 2026)** — merged with UDFNT (now the Windows NT part, see README.md and
-changelog.txt); the DOS and Windows 1.x – ME drivers are unchanged.
+changelog.txt); on WfW 3.11 `WINUDF.VXD` now loads (DDB SDK version 3.0A) instead of being
+rejected as damaged, and the manual documents 32-bit file access there; the DOS and Windows
+1.x – ME drivers are otherwise unchanged.
 
 
 **1.2 (2 November 2026)**

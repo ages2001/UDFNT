@@ -51,9 +51,12 @@ segment _LDATA
 global WINUDF_DDB
 WINUDF_DDB:
         dd 0                    ; next
-        dw 0400h                ; SDK version (Windows 95)
+        dw 030Ah                ; DDB SDK version: 3.0A. WfW 3.11's VxD loader
+                                ; rejects a VxD whose SDK version is above its
+                                ; own (0400h = Windows 95) as "damaged"; 030Ah
+                                ; loads on WfW 3.11 and on Windows 95/98/ME.
         dw 0                    ; Undefined_Device_ID: no services
-        db 1, 2                 ; version 1.2
+        db 2, 0                 ; version 2.0
         dw 0                    ; flags
         db 'WINUDF  '           ; name
         dd 0A0010100h           ; FSD_Init_Order: after the IFS Manager

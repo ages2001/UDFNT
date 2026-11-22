@@ -2,6 +2,15 @@ WINUDF - Changelog
 
 v2.0.0.0 (22 November 2026)
 Changelog:
+- Windows for Workgroups 3.11: WINUDF.VXD now declares DDB SDK version 3.0A,
+  so WfW 3.11 loads it instead of rejecting it as a damaged device file (it
+  still loads on Windows 95/98/ME). UDF on WfW 3.11 is served by the
+  real-mode WINUDF.EXE redirector, which works whether or not WfW's 32-bit
+  file access is on (tested under QEMU in File Manager with
+  32BitFileAccess=on). A native protected-mode IFS driver is not provided
+  for WfW 3.11: its IFS Manager differs from the Windows 95 one WINUDF.VXD
+  targets (IFSMgr on VMM device 0484h not 0040h, different service ordinals
+  and I/O Supervisor registration). See MANUAL.md.
 - WINUDF and UDFNT are one project now, WINUDF: the DOS / Windows 1.x - ME
   drivers (WINUDF.EXE, WINUDF.VXD) and the Windows NT driver, renamed
   winudf.sys (service Winudf). One repository, one version; binaries in
