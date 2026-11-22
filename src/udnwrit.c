@@ -53,21 +53,6 @@ UdnCcWriteBody (
     }
 }
 
-typedef struct _UDN_CC_ZERO {
-    PFILE_OBJECT FileObject;
-    LARGE_INTEGER From;
-    LARGE_INTEGER To;
-} UDN_CC_ZERO;
-
-static VOID
-UdnCcZeroBody (
-    PVOID Context
-    )
-{
-    UDN_CC_ZERO *C = (UDN_CC_ZERO *)Context;
-    (VOID)CcZeroData(C->FileObject, &C->From, &C->To, TRUE);
-}
-
 #ifndef FSRTL_FLAG_USER_MAPPED_FILE
 #define FSRTL_FLAG_USER_MAPPED_FILE     0x20
 #endif

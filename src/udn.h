@@ -27,24 +27,30 @@
 #endif
 #endif /* UDN_CROSS */
 
+#include <ntifs.h>
+#include <ntdddisk.h>
+
 /*
  * GCC has no __try/__finally: the handlers' cleanup blocks become plain code
- * reached by goto (__leave). Exceptions are caught with UdnTryCall.
+ * reached by goto (__leave). Exceptions are caught with UdnTryCall. After the
+ * system headers, whose own versions of these (ReactOS's excpt.h has them, as
+ * object-like macros) are replaced.
  */
 #ifdef __GNUC__
+#undef __try
+#undef __finally
+#undef __except
+#undef __leave
+#undef AbnormalTermination
+#undef GetExceptionInformation
+#undef GetExceptionCode
 #define __try
 #define __finally               __exn_leave: __attribute__((unused));
 #define __except(x)             if (0)
 #define __leave                 goto __exn_leave
-#ifndef AbnormalTermination
 #define AbnormalTermination()   0
-#endif
-#ifndef GetExceptionInformation
 #define GetExceptionInformation() ((PEXCEPTION_POINTERS)0)
-#endif
-#ifndef GetExceptionCode
 #define GetExceptionCode()      0
-#endif
 #ifndef EXCEPTION_EXECUTE_HANDLER
 #define EXCEPTION_EXECUTE_HANDLER 1
 #endif
@@ -52,9 +58,6 @@
 #define EXCEPTION_CONTINUE_SEARCH 0
 #endif
 #endif /* __GNUC__ */
-
-#include <ntifs.h>
-#include <ntdddisk.h>
 
 #include "ufx.h"
 #include "udfshim.h"
