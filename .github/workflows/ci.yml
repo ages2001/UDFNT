@@ -1,0 +1,89 @@
+# Reproducible build of every part of WINUDF on a clean Ubuntu runner.
+#
+#   nt-and-tools : the Windows NT driver (i386 + amd64) with the mingw-w64 DDK
+#                  headers, the Linux engine tools, and a short engine self-test.
+#   dos-9x       : WINUDF.EXE / WINUDF.VXD and the DOS tools with Open Watcom v2.
+#
+# No Visual C++, no Windows DDK/WDK and no Open Watcom checked into the tree:
+# the toolchains are the stock Ubuntu packages and the public Open Watcom v2
+# snapshot, so anyone (and this workflow) builds the same binaries from source.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  nt-and-tools:
+    name: NT driver (i386 + amd64) and Linux tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 binutils-mingw-w64 \
+            nasm python3
+
+      - name: Build the i386 driver and tools (NT 3.1 - XP / Server 2003)
+        run: sh build/build_cross.sh "$PWD/out/i386"
+
+      - name: Build the amd64 driver and tools (XP x64 / Server 2003 x64)
+        run: sh build/build_amd64.sh "$PWD/out/amd64"
+
+      - name: Build the Linux engine tools
+        run: OUT="$PWD/out/linux" bash test/buildlinux.sh
+
+      - name: Engine self-test (format, stress, crash safety, fsck)
+        run: |
+          set -e
+          B="$PWD/out/linux"
+          # address/UB sanitizers on a second build of the tools
+          OUT="$PWD/out/asan" CFLAGS="-fsanitize=address,undefined -g" bash test/buildlinux.sh
+          A="$PWD/out/asan"
+          for fmt in "/R:2.01" "/R:2.50" "/R:2.60 /B:4096"; do
+            rm -f t.img
+            truncate -s 128M t.img
+            "$B/udffmt" t.img /Y /Q $fmt
+            UDFTOOL_COW=2 "$A/udftool" t.img cowtest 7 400
+            "$A/udftool" t.img stress 5 2000
+            "$B/udfchk" t.img
+          done
+
+      - name: Upload the Windows NT binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: winudf-nt
+          path: out/
+
+  dos-9x:
+    name: DOS / Windows 1.x - ME (Open Watcom v2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NASM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nasm python3
+
+      - name: Fetch Open Watcom v2
+        run: |
+          set -e
+          curl -fsSL -o ow.tar.xz \
+            https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz
+          mkdir ow
+          tar -xJf ow.tar.xz -C ow
+          chmod +x ow/binl64/* || true
+
+      - name: Build WINUDF.EXE, WINUDF.VXD and the DOS tools
+        run: WATCOM="$PWD/ow" OUT="$PWD/ci-bin" bash dos9x/build.sh
+
+      - name: Upload the DOS / Windows 1.x - ME binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: winudf-dos-9x
+          path: ci-bin/

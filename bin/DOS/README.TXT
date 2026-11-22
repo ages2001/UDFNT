@@ -10,7 +10,7 @@ UDF-formatted disks and USB sticks, on every Windows from 1.0 up:
 | `WINUDF.VXD` (IFS Manager file system driver) | Windows 95, 98, ME | `bin/WIN9X` |
 | `winudf.sys` (NT file system driver) and the tools | Windows NT 3.1, 3.5, 3.51, 4.0, 2000, XP, Server 2003 (x86); XP x64 / Server 2003 x64 (amd64) | `bin/NT/i386`, `bin/NT/amd64` |
 
-WINUDF 2.0 is the merge of two projects: **UDFNT** (the Windows NT driver, up
+WINUDF 1.3 is the merge of two projects: **UDFNT** (the Windows NT driver, up
 to 1.1) and **WINUDF** for DOS and Windows 1.x - ME (up to 1.2). The NT driver
 is now called `winudf.sys` and its service `Winudf`; `udfinst` replaces an
 installed UDFNT by itself (see *Installing on Windows NT*). The DOS and
@@ -47,7 +47,7 @@ next to `bin\DOS`. All options, how it works, tests and limitations:
 
 | | |
 |---|---|
-| **Version** | 2.0 |
+| **Version** | 1.3 |
 | **File system** | UDF 1.02, 1.50, 2.00, 2.01, 2.50, 2.60 |
 | **Media** | hard and removable disks (512 - 4096-byte sectors), CD / DVD / BD drives, ISO / UDF bridge discs |
 | **Windows** | NT 3.1, 3.5, 3.51, 4.0, 2000, XP, Server 2003 (x86); XP x64 / Server 2003 x64 (amd64) |
@@ -275,7 +275,7 @@ Ready binaries are in `bin`; the NT i386 programs run on NT 3.1 and later.
 | `src/udn*.c` | the NT driver: IRP handlers, Cache Manager, drive letters |
 | `boot/udfboot.S` | the boot loader |
 | `fmt/`, `chk/`, `inst/`, `tools/` | the tools and the Linux test tool |
-| `dos9x/` | WINUDF for DOS, Windows 1.x - 3.x and 95 / 98 / ME (see MANUAL.md) |
+| `dos9x/` | WINUDF for DOS, Windows 1.x - 3.x and 95 / 98 / ME (see [MANUAL.md](MANUAL.md)) |
 
 ## Version history
 

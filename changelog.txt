@@ -1,7 +1,22 @@
 WINUDF - Changelog
 
-v2.0.0.0 (22 November 2026)
+v1.3.0.0 (22 November 2026)
 Changelog:
+- Documentation: README.md and MANUAL.md cross-reference each other and
+  changelog.txt / LICENSE as Markdown links, and the WINDRV sibling table
+  (WINDISK, WINUSB, WINAUDIO, WINUDF) links to each project's GitHub
+  repository (WINUDF issues #13, #14).
+- A GitHub Actions workflow (.github/workflows/ci.yml) builds every part
+  from a clean Ubuntu runner with stock packages and the public Open Watcom
+  v2 snapshot - the NT driver (i386 + amd64) and Linux tools with mingw-w64
+  plus an ASan/UBSan engine self-test (format, crash-safety cowtest, stress,
+  udfchk), and WINUDF.EXE / WINUDF.VXD with Open Watcom - so the toolchain
+  is reproducible (WINUDF issue #15).
+- The DOS / Windows redirector already carried the fixes for the long-name
+  open on MS-DOS 3.x (716Ch falls back from 6Ch to 3Dh, WINUDF issue #9) and
+  the liberal IBM Interrupt Sharing Protocol header detection (only the 'KB'
+  signature is required, WINUDF issue #7) from WINUDF 1.2; 1.3 keeps them
+  and the CI builds them.
 - Windows for Workgroups 3.11: WINUDF.VXD now declares DDB SDK version 3.0A,
   so WfW 3.11 loads it instead of rejecting it as a damaged device file (it
   still loads on Windows 95/98/ME). UDF on WfW 3.11 is served by the

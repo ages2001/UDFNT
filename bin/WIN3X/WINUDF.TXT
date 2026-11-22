@@ -1,6 +1,6 @@
-# WINUDF 2.0 — UDF file system for DOS, Windows 1.x / 2.x / 3.x / 95 / 98 / ME
+# WINUDF 1.3 — UDF file system for DOS, Windows 1.x / 2.x / 3.x / 95 / 98 / ME
 
-The complete manual of the DOS and Windows 1.x – ME part. **README.md** has the short
+The complete manual of the DOS and Windows 1.x – ME part. **[README.md](README.md)** has the short
 overview, the installation and the Windows NT part (`winudf.sys`, `bin/NT`), which was
 called UDFNT up to 1.1.
 
@@ -31,10 +31,10 @@ together with the others:
 
 | Package | What it drives |
 |---------|----------------|
-| **WINDISK**  | IDE, SATA AHCI and NVMe disks, IDE/AHCI CD/DVD drives, SD card readers and eMMC |
-| **WINUSB**   | USB host controllers and devices, PS/2 mouse and keyboard, touchpads, USB4 / Thunderbolt |
-| **WINAUDIO** | HD Audio, AC'97 and the Intel audio DSP (SST / SOF), General MIDI synthesizer, Sound Blaster 16 emulation for DOS programs |
-| **WINUDF**   | the UDF file system (DVD, Blu-ray, packet-written CDs, UDF disks), read and write |
+| [**WINDISK**](https://github.com/ages2001/WINDISK)   | IDE, SATA AHCI and NVMe disks, IDE/AHCI CD/DVD drives, SD card readers and eMMC |
+| [**WINUSB**](https://github.com/ages2001/WINUSB)    | USB host controllers and devices, PS/2 mouse and keyboard, touchpads, USB4 / Thunderbolt |
+| [**WINAUDIO**](https://github.com/ages2001/WINAUDIO) | HD Audio, AC'97 and the Intel audio DSP (SST / SOF), General MIDI synthesizer, Sound Blaster 16 emulation for DOS programs |
+| [**WINUDF**](https://github.com/ages2001/WINUDF)    | the UDF file system (DVD, Blu-ray, packet-written CDs, UDF disks), read and write |
 
 ---
 
@@ -254,8 +254,8 @@ host); INSTUDF / UNINUDF in DOS / Windows 3.1 without duplicate entries.
 
 ## Version history
 
-**2.0 (22 November 2026)** — merged with UDFNT (now the Windows NT part, see README.md and
-changelog.txt); on WfW 3.11 `WINUDF.VXD` now loads (DDB SDK version 3.0A) instead of being
+**1.3 (22 November 2026)** — merged with UDFNT (now the Windows NT part, see [README.md](README.md) and
+[changelog.txt](changelog.txt)); on WfW 3.11 `WINUDF.VXD` now loads (DDB SDK version 3.0A) instead of being
 rejected as damaged, and the manual documents 32-bit file access there; the DOS and Windows
 1.x – ME drivers are otherwise unchanged.
 
@@ -290,7 +290,7 @@ Changelog:
 - Added writing to Windows 10 UDF 2.60 disks (metadata bitmap embedded in its file entry).
 - The volume is written and closed when the disk is removed safely.
 - Added MS-DOS 7.0, 7.1, 8.0 and FreeDOS support; the installer puts WINUDF.EXE into AUTOEXEC.BAT there too (only Windows 95/98/ME use DOSSTART.BAT).
-- The documentation is split into README.md (overview, installation) and MANUAL.md (all details).
+- The documentation is split into [README.md](README.md) (overview, installation) and this manual (all details).
 
 **1.0 (12 October 2026)** — first release: UDF 1.02–2.60 read / write, `WINUDF.EXE` for DOS
 and Windows 1.0x–3.11, `WINUDF.VXD` for Windows 95 / 98 / ME.

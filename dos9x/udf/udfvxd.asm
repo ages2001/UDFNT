@@ -56,7 +56,7 @@ WINUDF_DDB:
                                 ; own (0400h = Windows 95) as "damaged"; 030Ah
                                 ; loads on WfW 3.11 and on Windows 95/98/ME.
         dw 0                    ; Undefined_Device_ID: no services
-        db 2, 0                 ; version 2.0
+        db 1, 3                 ; version 1.3
         dw 0                    ; flags
         db 'WINUDF  '           ; name
         dd 0A0010100h           ; FSD_Init_Order: after the IFS Manager
