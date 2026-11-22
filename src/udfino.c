@@ -1,5 +1,5 @@
 /*
- * UDFNT - file entries: reading (file entries, extended file entries,
+ * WINUDF - file entries: reading (file entries, extended file entries,
  * indirect entries), the allocation descriptors (short, long, extended,
  * embedded, chains of allocation extent descriptors), file data, allocation
  * and writing them back.

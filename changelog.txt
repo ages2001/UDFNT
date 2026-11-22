@@ -1,6 +1,52 @@
-UDFNT - Changelog
+WINUDF - Changelog
 
-v1.1.0.0
+v2.0.0.0 (22 November 2026)
+Changelog:
+- WINUDF and UDFNT are one project now, WINUDF: the DOS / Windows 1.x - ME
+  drivers (WINUDF.EXE, WINUDF.VXD) and the Windows NT driver, renamed
+  winudf.sys (service Winudf). One repository, one version; binaries in
+  bin/DOS, bin/WIN3X, bin/WIN9X, bin/NT/i386 and bin/NT/amd64.
+- udfinst replaces an installed UDFNT: the Udfnt service goes off, udfnt.sys
+  is removed, a boot-start installation stays one. Boot views made by
+  UDFNT's udfboot are still recognized and kept up to date. Volumes record
+  *WINUDF as their implementation.
+- Added (issue #4): Windows-style 8.3 names (PROGRA~1, PR349A~1) for every
+  long name: in listings, wildcard matches, opens and GetShortPathName.
+  Registry ShortNames=0 turns them off.
+- Added (issue #2): the directory listing classes of Windows XP and later
+  (FileIdBothDirectoryInformation, FileIdFullDirectoryInformation,
+  FileIdExtdDirectoryInformation, FileIdExtdBothDirectoryInformation).
+  Explorer and 7-Zip on Vista and later got "The parameter is incorrect" for
+  them.
+- Fixed (issue #2): extracting or copying thousands of files into one folder
+  slowed down more and more: every lookup, insert and delete scanned the
+  whole directory. Directories now have an in-memory name index. Fixed a
+  use-after-free in the engine's inode flush and a leak of the index at
+  unmount found on the way.
+- Added (issue #5): FileRenameInformationEx, FileDispositionInformationEx,
+  FileLinkInformationEx and FileValidDataLengthInformation (Windows 10's
+  DeleteFile and MoveFileEx, SteamCMD); FileStreamInformation,
+  FileIdInformation, FileNormalizedNameInformation and
+  FileAlternateNameInformation queries.
+- Fixed (issue #6): on small machines (64 MB) an unbuffered transfer of
+  several MB (ATTO Disk Benchmark) failed when its buffer could not be
+  locked at once, and the failure was reported as an invalid buffer. Such
+  transfers now go 1 MB at a time.
+- Added (issue #1): crash safety. Blocks freed are not used again until the
+  commit that no longer refers to them is on the disk, and a commit writes
+  the data, then the metadata, then the frees. Registry CopyOnWrite=1: file
+  data is never overwritten in place either, so after a crash a file reads
+  as it was at one commit or the next. udftool cowtest checks it with
+  simulated power cuts.
+- Fixed: growing a file with a truncate left the old bytes of its last block
+  past the old end; a write partly into a hole kept stale bytes in the rest
+  of that block (the engine's own writes: the tools; the driver zeroed these
+  itself).
+- Fixed (issue #3): the driver builds in a ReactOS tree
+  (build/reactos/CMakeLists.txt); test/rosbuild.sh compiles every source
+  with ReactOS's headers and -Werror.
+
+v1.1.0.0 (UDFNT, the Windows NT driver)
 Changelog:
 - Fixed: most programs run from a CD / DVD (UDF or ISO / UDF bridge disc)
   crashed with 0xC0000005 or would not start, udfinst among them. Windows
@@ -45,6 +91,55 @@ Changelog:
   checked; /F repairs what an interrupted Windows 11 format leaves (the
   mirror's file entry, the bitmaps, the integrity descriptor).
 
-v1.0.0.0
+v1.0.0.0 (UDFNT, the Windows NT driver)
 Changelog:
 - Initial Release.
+
+1.2 (WINUDF for DOS / Windows 1.x - ME, 2 November 2026)
+Changelog:
+- Program Manager (Windows 3.x): an Uninstall WINUDF item with a red cross
+  on the disk icon (Windows closes, UNINUDF /REBOOT runs and restarts the
+  computer). The banner lists the systems (DOS, Windows
+  1.x/2.x/3.x/95/98/ME).
+- Windows 95/98/ME: programs on UDF discs (and WINUDF's own installer) no
+  longer crash with 0xC0000005: the buffer of a read or write is locked
+  before the driver starts.
+- Extents of files written or filled are never longer than an extent can
+  describe (just under 1 GB).
+- DOS: buffers are normalized before device transfers, so a 32 KB transfer
+  never runs past the end of a 64 KB segment.
+- Long file names: INT 21h 716Ch passes the caller's mode, attributes and
+  action to DOS as they are; on DOS 3.x the file is opened with function
+  3Dh.
+- INT 21h 7142h accepts negative positions, like DOS's own seek.
+- The high dword of a file position beyond 4 GB is kept in the file's system
+  file table entry: any number of open files can be beyond 4 GB.
+- Before staying resident, handles 0-19 are closed without looking at the
+  job file table.
+- Unloading follows interrupt handlers whose IISP header has a jump of any
+  kind before the 'KB' signature.
+- The texts of WINUDF.EXE, the VxD and the documentation name Windows 1.0 to
+  ME.
+
+1.1 (WINUDF for DOS / Windows 1.x - ME, 26 October 2026)
+Changelog:
+- Long file names in DOS: WINUDF.EXE answers the long file name API of
+  MS-DOS 7 (INT 21h AX=71xxh); free space (7303h) and 64-bit file positions
+  (7142h).
+- WINUDF.EXE can be loaded high (about 70 KB resident); its handlers follow
+  the IBM interrupt sharing protocol, so it unloads (/U) after other TSRs.
+- Works next to SHSUCDX and MSCDEX.
+- Fixed unloading and the "already loaded" check; Windows 98 freezing on UDF
+  disks in partitions it calls unformatted; "disk structure is corrupted"
+  when copying folders in Windows 98; WritePrivateProfileString and
+  desktop.ini hanging on UDF drives in Windows 95/98/ME.
+- Writing to Windows 10 UDF 2.60 disks; the volume is written and closed
+  when the disk is removed safely.
+- MS-DOS 7.0, 7.1, 8.0 and FreeDOS support.
+
+1.0 (WINUDF for DOS / Windows 1.x - ME, 12 October 2026)
+Changelog:
+- First release: UDF 1.02 - 2.60 read / write, WINUDF.EXE for DOS and
+  Windows 1.0x - 3.11, WINUDF.VXD for Windows 95 / 98 / ME. Update of 14
+  October: the package split into bin/DOS, bin/WIN3X and bin/WIN9X; English
+  documentation.

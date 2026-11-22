@@ -1,5 +1,5 @@
 /*
- * UDFNT - the engine interface the driver layer uses (ufx.c implements it
+ * WINUDF - the engine interface the driver layer uses (ufx.c implements it
  * on the UDF engine).
  *
  * The driver layer was built around an inode-number, block-mapped file
@@ -173,7 +173,7 @@ typedef struct _UFX_VOL {
     ULONG       SerialNumber;
     UCHAR       Uuid[16];               /* the volume set identifier's first 16 bytes */
     BOOLEAN     ReadOnly;
-    BOOLEAN     ReadOnlyForced;         /* the volume cannot be written by UDFNT */
+    BOOLEAN     ReadOnlyForced;         /* the volume cannot be written by WINUDF */
     BOOLEAN     Dirty;
     BOOLEAN     DataCopies;             /* never on UDF */
 

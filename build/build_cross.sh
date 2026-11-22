@@ -1,5 +1,5 @@
 #!/bin/sh
-# UDFNT cross build: a native NT 3.1 - XP (i386) udfnt.sys with GCC and the
+# WINUDF cross build: a native NT 3.1 - XP (i386) winudf.sys with GCC and the
 # mingw-w64 DDK headers, no Visual C++; then the tools.
 #
 # Needs: gcc-mingw-w64-i686 (ships ddk headers), binutils, python3.
@@ -7,7 +7,7 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 SRC="$ROOT/src"
-OUT="${1:-/tmp/udfnt-i386}"
+OUT="${1:-/tmp/winudf-i386}"
 mkdir -p "$OUT"
 
 GCC=i686-w64-mingw32-gcc
@@ -42,18 +42,18 @@ if [ -f "$NT31_EXPORTS" ]; then
     done
 fi
 
-echo "Linking udfnt.sys (native, subsystem 3.10, base 0x10000)..."
+echo "Linking winudf.sys (native, subsystem 3.10, base 0x10000)..."
 $GCC -shared -nostdlib -nostartfiles \
     -Wl,--subsystem,native -Wl,--major-subsystem-version,3 -Wl,--minor-subsystem-version,10 \
     -Wl,--major-os-version,1 -Wl,--minor-os-version,0 \
-    -Wl,--major-image-version,1 -Wl,--minor-image-version,1 \
+    -Wl,--major-image-version,2 -Wl,--minor-image-version,0 \
     -Wl,--image-base,0x10000 -Wl,--entry,_DriverEntry@8 -Wl,--file-alignment,0x200 \
-    -o "$OUT/udfnt.sys" "$OUT"/*.o "$OUT/libntoskrnl_nt31.a" -lgcc
+    -o "$OUT/winudf.sys" "$OUT"/*.o "$OUT/libntoskrnl_nt31.a" -lgcc
 
-cp "$OUT/udfnt.sys" "$OUT/udfnt.dbg"
-i686-w64-mingw32-strip --strip-all "$OUT/udfnt.sys"
-python3 "$HERE/pechecksum.py" "$OUT/udfnt.sys"
-echo "Built: $OUT/udfnt.sys"
+cp "$OUT/winudf.sys" "$OUT/winudf.dbg"
+i686-w64-mingw32-strip --strip-all "$OUT/winudf.sys"
+python3 "$HERE/pechecksum.py" "$OUT/winudf.sys"
+echo "Built: $OUT/winudf.sys"
 [ -n "$DRIVER_ONLY" ] && exit 0
 
 # ----------------------------------------------------------------------

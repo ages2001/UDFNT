@@ -1,5 +1,5 @@
 /*
- * UDFNT - the driver layer's engine interface on UDF (see ufx.h).
+ * WINUDF - the driver layer's engine interface on UDF (see ufx.h).
  *
  * Every changing call stamps the engine with the current time first. The
  * engine keeps its own file entries; the layer's inode copies are filled from

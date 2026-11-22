@@ -1,5 +1,5 @@
 /*
- * UDFNT - IRP_MJ_QUERY_INFORMATION
+ * WINUDF - IRP_MJ_QUERY_INFORMATION
  */
 
 #include "udn.h"

@@ -1,5 +1,5 @@
 /*
- * UDFNT - IRP_MJ_CREATE
+ * WINUDF - IRP_MJ_CREATE
  *
  * Opens, creates, overwrites and supersedes files and directories (with
  * extended attributes from the create's EA buffer), opens the volume itself,
@@ -12,7 +12,7 @@
  * caller asks for DELETE access or FILE_OPEN_REPARSE_POINT, so deleting or
  * renaming a link acts on the link.
  *
- * UDFNT keeps no NT security: MAXIMUM_ALLOWED is granted as everything the
+ * WINUDF keeps no NT security: MAXIMUM_ALLOWED is granted as everything the
  * read-only attribute and the medium allow.
  */
 

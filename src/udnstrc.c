@@ -1,5 +1,5 @@
 /*
- * UDFNT - FCBs, CCBs, names, times, attributes and the glue to the engine
+ * WINUDF - FCBs, CCBs, names, times, attributes and the glue to the engine
  *
  * A file has one FCB, found by its inode number, so every open of a file -
  * under any of its hard-link names - shares one set of section object

@@ -1,5 +1,5 @@
 /*
- * EXTUDFNT GCC builds only: the mem* the code generator emits and
+ * EXTWINUDF GCC builds only: the mem* the code generator emits and
  * RtlCopyMemory/RtlZeroMemory expand to. NT 3.1's ntoskrnl does not export
  * them (NT 4.0 added them); a Visual C++ build gets them from the DDK CRT.
  */

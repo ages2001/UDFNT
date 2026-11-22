@@ -1,5 +1,5 @@
 /*
- * UDFNT - udfimg: a drive, a disk (one MBR partition of it) or an image
+ * WINUDF - udfimg: a drive, a disk (one MBR partition of it) or an image
  * file for the tools (Windows NT 3.1 and later, Linux). Byte-addressed reads and writes, staged through a
  * sector-aligned buffer so a raw Windows device sees only whole sectors.
  */

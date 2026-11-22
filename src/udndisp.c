@@ -1,5 +1,5 @@
 /*
- * UDFNT - IRP dispatch, exception handling and volume verification
+ * WINUDF - IRP dispatch, exception handling and volume verification
  *
  * Every request is handled synchronously in the caller's thread. Handlers
  * return a status and leave completion to UdnFsdDispatch unless they set

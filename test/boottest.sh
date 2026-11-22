@@ -33,7 +33,7 @@ P
     # after the view: more files (kept out of the window), a hive that grew, a new driver
     $B/udftool d.img putr $W/fill /fill2 >/dev/null
     head -c 4500000 /dev/urandom > t/WINNT/System32/config/SYSTEM; $B/udftool d.img write /WINNT/System32/config/SYSTEM 0 t/WINNT/System32/config/SYSTEM >/dev/null
-    head -c 70000 /dev/urandom > t/WINNT/System32/drivers/udfnt.sys; $B/udftool d.img put t/WINNT/System32/drivers/udfnt.sys /WINNT/System32/drivers/udfnt.sys >/dev/null
+    head -c 70000 /dev/urandom > t/WINNT/System32/drivers/winudf.sys; $B/udftool d.img put t/WINNT/System32/drivers/winudf.sys /WINNT/System32/drivers/winudf.sys >/dev/null
     out=$($B/udfboot d.img 2>&1) || { echo "== $*: udfboot (again) failed: $out"; rc=1; continue; }
   fi
   rm -rf fv; mkdir fv; mcopy -s -n -i d.img@@32256 '::/*' fv/ 2>/dev/null
@@ -46,6 +46,6 @@ P
   want=163; [ "$mode" = GROW ] && want=164
   [ $n = $want ] && [ $bad = 0 ] && [ $c = 0 ] && s=OK || { s=FAIL; rc=1; }
   echo "== ${MB}M $mode $*: $s ($n files in the view, $bad differ, udfchk $c) $(echo "$out" | grep -o '[0-9]* KB clusters') $(echo "$out" | grep -o '[0-9]* files moved further out')"
-  rm -f t/WINNT/System32/drivers/udfnt.sys
+  rm -f t/WINNT/System32/drivers/winudf.sys
 done
 exit $rc

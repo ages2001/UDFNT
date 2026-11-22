@@ -1,5 +1,5 @@
 /*
- * UDFNT - the volume: recognition, the volume descriptor sequence, the
+ * WINUDF - the volume: recognition, the volume descriptor sequence, the
  * partitions (physical, sparable, virtual, metadata), block translation,
  * free space, the integrity descriptor, commits and the label.
  */

@@ -1,5 +1,5 @@
 /*
- * UDFNT - the UDF engine: everything that understands the on-disk format,
+ * WINUDF - the UDF engine: everything that understands the on-disk format,
  * shared by the driver (through ufx.c), the tools and the Linux test tool.
  *
  * One thread at a time (the host serializes). The engine keeps a write-back
@@ -12,7 +12,7 @@
 #define _UDFENG_H_
 
 #ifdef UDF_KERNEL
-#include "udfnt.h"
+#include "winudf.h"
 #else
 #include "udfusr.h"
 #endif
@@ -182,7 +182,7 @@ typedef struct _UDF_VOL {
     UCHAR       TagVersion;                 /* 2 (NSR02) or 3 (NSR03) */
     USHORT      TagSerial;
     BOOLEAN     ReadOnly;                   /* no writes (mounted so, or it has to be) */
-    BOOLEAN     ReadOnlyForced;             /* the volume cannot be written by UDFNT */
+    BOOLEAN     ReadOnlyForced;             /* the volume cannot be written by WINUDF */
     const char *ReadOnlyWhy;
 
     UDF_PMAP    Map[UDF_MAX_MAPS];
@@ -291,7 +291,7 @@ VOID        UdfTimeNow(PUDF_VOL Vol, PUDF_TIME T);
 /* entity identifiers */
 VOID        UdfRegid(PUCHAR R, const char *Ident, const UCHAR *Suffix, ULONG SuffixLen);
 VOID        UdfRegidUdf(PUDF_VOL Vol, PUCHAR R, const char *Ident);    /* UDF suffix: revision, OS */
-VOID        UdfRegidImpl(PUCHAR R);                                    /* *UDFNT, OS class Windows NT */
+VOID        UdfRegidImpl(PUCHAR R);                                    /* *WINUDF, OS class Windows NT */
 BOOLEAN     UdfRegidIs(const UCHAR *R, const char *Ident);
 VOID        UdfCharspec(PUCHAR C);
 

@@ -1,5 +1,5 @@
 /*
- * UDFNT - IRP_MJ_WRITE
+ * WINUDF - IRP_MJ_WRITE
  *
  * ext files are sparse: a block that was never written is a hole and reads
  * as zeros. ValidDataLength (VDL) is kept in memory only, as the size the

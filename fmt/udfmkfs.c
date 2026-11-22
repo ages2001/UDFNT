@@ -1,5 +1,5 @@
 /*
- * UDFNT - udfmkfs: lays out a new UDF volume for a hard disk partition (or
+ * WINUDF - udfmkfs: lays out a new UDF volume for a hard disk partition (or
  * any random-access medium): revisions 1.02 - 2.60, blocks of 512 bytes to
  * 64 KB, a plain physical partition, a sparable one, or (2.50+) a metadata
  * partition with its mirror and bitmap.
@@ -122,8 +122,8 @@ Pvd(MK *K, PUCHAR D, ULONG Loc, ULONG Num)
     UdfPut32(D + UDF_PVD_MAXCSLIST, 1);
     /* the volume set identifier: 16 hex digits first (UDF 2.2.2.5) */
     UdfMemCopy(id, K->VolSetHex, 16);
-    UdfMemCopy(id + 16, "UDFNT", 5);
-    UdfUtf8ToDstring(id, 21, D + UDF_PVD_VOLSETID, 128);
+    UdfMemCopy(id + 16, "WINUDF", 6);
+    UdfUtf8ToDstring(id, 22, D + UDF_PVD_VOLSETID, 128);
     UdfCharspec(D + UDF_PVD_DESCCS);
     UdfCharspec(D + UDF_PVD_EXPLCS);
     UdfRegid(D + UDF_PVD_APPID, UDF_ID_IMPL, NULL, 0);

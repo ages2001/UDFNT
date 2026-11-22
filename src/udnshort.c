@@ -1,5 +1,5 @@
 /*
- * UDFNT - 8.3 (short) names
+ * WINUDF - 8.3 (short) names
  *
  * UDF records long names only. Programs that ask for short names (FindFirst-
  * File, GetShortPathName, DOS programs, "dir /x") get Windows-style ones made

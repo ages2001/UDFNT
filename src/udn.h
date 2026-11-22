@@ -1,5 +1,5 @@
 /*
- * UDFNT - UDF (Universal Disk Format) file system driver for Windows NT
+ * WINUDF - UDF (Universal Disk Format) file system driver for Windows NT
  * 3.1, 3.5, 3.51, 4.0, 2000, XP and XP x64 / Server 2003 x64.
  *
  *   UDN_CROSS  GCC cross build: one i386 binary for NT 3.1 - XP
@@ -336,7 +336,7 @@ typedef struct _UDN_FILE_FS_FULL_SIZE_INFORMATION {
 /* Debug output                                                        */
 /* ------------------------------------------------------------------ */
 
-#define UDN_PFX                 "[UDFNT] "
+#define UDN_PFX                 "[WINUDF] "
 
 #if defined(UDN_DBGPORT)
 VOID     UdnDbgPrintf(const char *Format, ...);
@@ -403,8 +403,8 @@ NTSTATUS UdnExceptionStatus(NTSTATUS Code);
 /* Limits and tags                                                     */
 /* ------------------------------------------------------------------ */
 
-#define UDN_FS_DEVICE_NAME      L"\\Udfnt"
-#define UDN_CDFS_DEVICE_NAME    L"\\UdfntCdrom"
+#define UDN_FS_DEVICE_NAME      L"\\Winudf"
+#define UDN_CDFS_DEVICE_NAME    L"\\WinudfCdrom"
 #define UDN_TAG                 'ntdU'
 #define UDN_TAG_FCB             'Fndu'
 #define UDN_TAG_CCB             'Cndu'

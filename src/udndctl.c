@@ -1,5 +1,5 @@
 /*
- * UDFNT - IRP_MJ_DIRECTORY_CONTROL, and name lookups
+ * WINUDF - IRP_MJ_DIRECTORY_CONTROL, and name lookups
  *
  * An enumeration walks the directory's entries in their on-disk order; a
  * handle remembers the byte position after the last entry it returned (the

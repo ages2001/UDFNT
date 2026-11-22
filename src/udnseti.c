@@ -1,5 +1,5 @@
 /*
- * UDFNT - IRP_MJ_SET_INFORMATION
+ * WINUDF - IRP_MJ_SET_INFORMATION
  *
  * Every class but FilePositionInformation takes the volume exclusive and
  * the file exclusive; the inode is written before returning.

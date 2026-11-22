@@ -1,5 +1,5 @@
 /*
- * UDFNT - directories (file identifier descriptors) and the operations on
+ * WINUDF - directories (file identifier descriptors) and the operations on
  * names: create, link, unlink, rename, symbolic links.
  *
  * A directory's link count is 1 for its own name plus one for each

@@ -1,5 +1,5 @@
 /*
- * UDFNT - udfboot: makes a UDF volume start Windows NT.
+ * WINUDF - udfboot: makes a UDF volume start Windows NT.
  *
  *   udfboot E: [/S:dir] [/Q]
  *   udfboot \\.\PhysicalDriveN /P:n [/S:dir] [/Q]
@@ -8,12 +8,12 @@
  * The volume should have been formatted with udffmt /BOOT (else udfboot
  * makes room for the boot area at the start of the partition), and hold
  * NTLDR, NTDETECT.COM and BOOT.INI in its root and the Windows directory
- * (with UDFNT installed to start at boot: udfinst /BOOT). udfboot writes the
+ * (with WINUDF installed to start at boot: udfinst /BOOT). udfboot writes the
  * boot loader and the FAT16 view NTLDR reads (see src/udfshim.c); on a disk
  * image it also marks the partition active.
  *
  * Run it again after changing NTLDR, the kernel, the HAL or a boot driver
- * from a system that has no UDFNT, or after Linux changed them; UDFNT
+ * from a system that has no WINUDF, or after Linux changed them; WINUDF
  * itself keeps the view current.
  */
 #include "udfeng.h"
@@ -63,7 +63,7 @@ Usage(void)
            "  /T:xx    also set the partition type (hex)\n"
            "  /Q       quiet\n\n"
            "The volume should be formatted with udffmt /BOOT and hold NTLDR, NTDETECT.COM,\n"
-           "BOOT.INI and Windows NT with UDFNT installed by udfinst /BOOT.\n");
+           "BOOT.INI and Windows NT with WINUDF installed by udfinst /BOOT.\n");
     return 2;
 }
 
@@ -120,7 +120,7 @@ main(int argc, char **argv)
         goto done;
     }
     if (V->ReadOnly) {
-        printf("udfboot failed: UDFNT cannot write this volume (%s).\n", V->ReadOnlyWhy ? V->ReadOnlyWhy : "read-only");
+        printf("udfboot failed: WINUDF cannot write this volume (%s).\n", V->ReadOnlyWhy ? V->ReadOnlyWhy : "read-only");
         UdfUnmount(V);
         goto done;
     }

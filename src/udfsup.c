@@ -1,5 +1,5 @@
 /*
- * UDFNT - support: byte order, CRCs and descriptor tags, OSTA compressed
+ * WINUDF - support: byte order, CRCs and descriptor tags, OSTA compressed
  * unicode, time stamps, entity identifiers.
  */
 #include "udfeng.h"
