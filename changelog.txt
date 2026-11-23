@@ -2,6 +2,18 @@ WINUDF - Changelog
 
 v1.3.0.0 (22 November 2026)
 Changelog:
+- Faster extraction of many files into one directory (follow-up to issue
+  #2): a write that only overwrites blocks a file already has no longer
+  splits and re-merges the file's extent list, and the block allocator skips
+  a locality goal that points behind the allocation frontier instead of
+  rescanning the whole used region - both were O(n^2) over a large
+  sequential write. Extracting 40,000 files is about 4.5x faster;
+  copy-on-write is not involved (it was measured identical with it off,
+  ordered and full).
+- The ordered/copy-on-write commit does one fewer disk flush: the
+  freed-block bitmap update rides the same flush as the integrity-descriptor
+  close instead of a separate one, so crash-safe commits cost one sync less
+  on slow media.
 - Documentation: README.md and MANUAL.md cross-reference each other and
   changelog.txt / LICENSE as Markdown links, and the WINDRV sibling table
   (WINDISK, WINUSB, WINAUDIO, WINUDF) links to each project's GitHub

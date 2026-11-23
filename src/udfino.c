@@ -621,6 +621,23 @@ UdfIallocRange(PUDF_VOL Vol, PUDF_INODE I, ULONGLONG FirstBlk, ULONGLONG Count, 
         st = UdfIuninline(Vol, I);
         if (!UDF_SUCCESS(st)) return st;
     }
+    /*
+     * Fast path: the whole range is recorded already (a write that only
+     * overwrites existing blocks - e.g. one more entry in a directory block
+     * that is already there). Nothing to allocate, so do not touch the extent
+     * list; splitting and re-merging it on every such write makes a growing
+     * file's writes quadratic in its extent count.
+     */
+    if (I->AdType != UDF_ICB_AD_IN_ICB && ExtEnd(I) >= (end << Vol->BlockShift)) {
+        ULONGLONG b = blk;
+        BOOLEAN recorded = TRUE;
+        while (b < end) {
+            ULONG i = ExtFind(I, b << Vol->BlockShift);
+            if (i >= I->NExt || I->Ext[i].Type != UDF_EXT_RECORDED) { recorded = FALSE; break; }
+            b = (I->Ext[i].Off + I->Ext[i].Len) >> Vol->BlockShift;
+        }
+        if (recorded) return UDF_OK;
+    }
     NeedAdTypeFor(I, part);
     /* the extents reach the range's end (a sparse tail) */
     if (ExtEnd(I) < (end << Vol->BlockShift)) {

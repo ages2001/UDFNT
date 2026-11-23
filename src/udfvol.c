@@ -686,6 +686,21 @@ again:
     if (M->Free == 0) return UDF_DISK_FULL;
     if (Want > M->Free) Want = M->Free;
     if (Goal >= M->BitmapBits) Goal = M->Hint < M->BitmapBits ? M->Hint : 0;
+    /*
+     * A locality goal that points into an already-used region (e.g. a growing
+     * directory whose last block is far behind the allocation frontier) would
+     * make the scan below walk the whole used prefix up to the frontier - once
+     * per allocation, so O(n^2) over a big sequential write. When the goal is
+     * used and the frontier hint is ahead of it, start from the hint; the scan
+     * still falls back to the goal's neighbourhood (pass 1) if the hint has no
+     * room, so a free block below the hint is not missed.
+     */
+    if (Goal < M->Hint && M->Hint < M->BitmapBits) {
+        ULONG freeHere;
+        if (UDF_SUCCESS(RunOf(Vol, M, Goal, 1, TRUE, &freeHere)) && freeHere == 0) {
+            Goal = M->Hint;
+        }
+    }
     /* a range kept for the boot view (Vol->AvoidHi > AvoidLo) is taken only when nothing else is free */
     if (Part == Vol->AvoidPart && Vol->AvoidHi > Vol->AvoidLo && Goal >= Vol->AvoidLo && Goal < Vol->AvoidHi)
         Goal = Vol->AvoidHi < M->BitmapBits ? Vol->AvoidHi : 0;
@@ -1051,7 +1066,16 @@ UdfCommit(PUDF_VOL Vol)
     if (UDF_SUCCESS(st)) st = UdfBufFlush(Vol);
     if (UDF_SUCCESS(st)) st = UdfHostFlush(Vol);
     if (UDF_SUCCESS(st) && Vol->Cow) {
-        /* the disk now refers to the new blocks only: the old ones are free, nothing is fresh */
+        /*
+         * The metadata on the disk now refers to the new blocks only: the old
+         * ones (freed since the last commit) are no longer reachable, so they
+         * may be marked free. The bitmap change rides the same flush as the
+         * integrity-descriptor close below, one disk sync instead of a
+         * separate one: a crash in between leaves the reference removal
+         * durable (nothing points at the blocks) with the bitmap either way,
+         * so at worst a few blocks read as used and are reclaimed by udfchk,
+         * never referenced twice.
+         */
         BOOLEAN any;
         Vol->Fresh.N = 0;
         Vol->Fresh.Lost = FALSE;
@@ -1059,7 +1083,6 @@ UdfCommit(PUDF_VOL Vol)
         if (UDF_SUCCESS(st) && any) {
             st = RetagBitmaps(Vol);
             if (UDF_SUCCESS(st)) st = UdfBufFlush(Vol);
-            if (UDF_SUCCESS(st)) st = UdfHostFlush(Vol);
         }
     }
     if (UDF_SUCCESS(st) && Vol->Lvid) st = WriteLvid(Vol, UDF_LVID_CLOSE);
