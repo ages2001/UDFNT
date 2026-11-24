@@ -17,6 +17,16 @@
  *                                   after a crash a file is as it was at one
  *                                   commit or the next (0 or missing: in place).
  *                                   Freed blocks always wait for the commit.
+ *   SyncRemovable      (REG_DWORD)  1: on removable media write each file to the
+ *                                   disk as it is closed and commit when writing
+ *                                   stops - safe to pull without "Safely Remove",
+ *                                   but slow when many files are written. 0 or
+ *                                   missing: removable media is written back by
+ *                                   the lazy writer and committed every few
+ *                                   seconds and on "Safely Remove Hardware" (much
+ *                                   faster; the volume still stays consistent if
+ *                                   the medium is pulled, only the last seconds of
+ *                                   data may be missing).
  *   DefaultUid, DefaultGid (REG_DWORD)  owner of new files (0 = root)
  *   FileMode, DirMode  (REG_DWORD)  permissions of new files (0644) and
  *                                   directories (0755)
@@ -100,6 +110,7 @@ UdnLoadSettings (
     UdnData.CaseSensitive = (BOOLEAN)(UdnQueryDword(L"CaseSensitive", 0) != 0);
     UdnData.ShortNames = (BOOLEAN)(UdnQueryDword(L"ShortNames", 1) != 0);
     UdnData.CopyOnWrite = (BOOLEAN)(UdnQueryDword(L"CopyOnWrite", 0) != 0);
+    UdnData.SyncRemovable = (BOOLEAN)(UdnQueryDword(L"SyncRemovable", 0) != 0);
     UdnData.DefaultUid = UdnQueryDword(L"DefaultUid", 0);
     UdnData.DefaultGid = UdnQueryDword(L"DefaultGid", 0);
     UdnData.FileMode = UdnQueryDword(L"FileMode", 0644) & 07777;

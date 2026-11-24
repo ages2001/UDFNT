@@ -456,9 +456,12 @@ UdnCommonCleanup (
                     UdnNotifyChange(Vcb, Fcb, Filter, FILE_ACTION_MODIFIED);
                 }
 
-                /* Removable media: this file is on the disk once closed */
-                if ((Vcb->VcbState & VCB_STATE_FLUSH_ON_CLOSE) && UdnIsFcb(Fcb) &&
-                    (Modified || (FileObject->Flags & FO_FILE_SIZE_CHANGED)) &&
+                /* Removable media with SyncRemovable: this file is on the disk
+                   once closed, so it survives a pull without "Safely Remove".
+                   Off by default - the lazy writer and the periodic commit
+                   carry it instead, which is far faster for many small files. */
+                if (UdnData.SyncRemovable && (Vcb->VcbState & VCB_STATE_FLUSH_ON_CLOSE) &&
+                    UdnIsFcb(Fcb) && (Modified || (FileObject->Flags & FO_FILE_SIZE_CHANGED)) &&
                     !(Fcb->FcbState & FCB_STATE_DELETED)) {
 
                     (VOID)UdnFlushFile(Vcb, Fcb);
@@ -492,8 +495,13 @@ UdnCommonCleanup (
             Ccb->Flags &= ~CCB_FLAG_WRITE_HANDLE;
             Vcb->WriteCount--;
 
-            /* Removable media is left clean once nothing writes to it */
-            if (Vcb->WriteCount == 0 && Writable && (Vcb->VcbState & VCB_STATE_FLUSH_ON_CLOSE)) {
+            /* Removable media is left clean once nothing writes to it - but
+               only with SyncRemovable: otherwise a full flush here on every
+               close (Explorer closes each file before the next) commits the
+               whole volume per file. The periodic commit and "Safely Remove"
+               do it instead. */
+            if (UdnData.SyncRemovable && Vcb->WriteCount == 0 && Writable &&
+                (Vcb->VcbState & VCB_STATE_FLUSH_ON_CLOSE)) {
                 (VOID)UdnFlushVolume(Vcb, TRUE);
             }
         }

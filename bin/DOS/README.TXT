@@ -178,6 +178,7 @@ Under `HKLM\SYSTEM\CurrentControlSet\Services\Winudf` (all `REG_DWORD`;
 | `AssignDriveLetters` | 1 | give UDF partitions of any type drive letters |
 | `ShortNames` | 1 | 0: no 8.3 names |
 | `CopyOnWrite` | 0 | 1: file data is never overwritten in place (see *Features*) |
+| `SyncRemovable` | 0 | 1: write each file to removable media as it closes (safe to pull without eject, slower); 0: lazy-written and committed every few seconds and on Safely Remove |
 
 ## Tools
 

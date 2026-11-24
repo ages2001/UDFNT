@@ -2,6 +2,14 @@ WINUDF - Changelog
 
 v1.3.0.0 (22 November 2026)
 Changelog:
+- Much faster writing of many files to removable media (USB sticks): the
+  driver no longer writes each file to the disk and commits the whole volume
+  as that file is closed (Explorer closes each file before opening the next,
+  so that was a full commit per file). The lazy writer and the commit every
+  few seconds carry the data instead, and "Safely Remove Hardware" still
+  flushes everything; the volume stays consistent if the stick is pulled.
+  Set SyncRemovable=1 in the registry for the old write-through behaviour.
+  Fixed disks were already not flushed per file.
 - Faster extraction of many files into one directory (follow-up to issue
   #2): a write that only overwrites blocks a file already has no longer
   splits and re-merges the file's extent list, and the block allocator skips
