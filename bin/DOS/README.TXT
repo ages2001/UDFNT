@@ -10,12 +10,13 @@ UDF-formatted disks and USB sticks, on every Windows from 1.0 up:
 | `UDFWIN.VXD` (IFS Manager file system driver) | Windows 95, 98, ME | `bin/WIN9X` |
 | `udfwin.sys` (NT file system driver) and the tools | Windows NT 3.1, 3.5, 3.51, 4.0, 2000, XP, Server 2003 (x86); XP x64 / Server 2003 x64 (amd64) | `bin/NT/i386`, `bin/NT/amd64` |
 
-UDFWIN 1.3 is the merge of two projects: **UDFNT** (the Windows NT driver, up
-to 1.1) and **UDFWIN** for DOS and Windows 1.x - ME (up to 1.2). The NT driver
-is now called `udfwin.sys` and its service `Udfwin`; `udfinst` replaces an
-installed UDFNT by itself (see *Installing on Windows NT*). The DOS and
-Windows 1.x - ME part is described in full in **[MANUAL.md](MANUAL.md)**; the
-rest of this file is about the NT part.
+UDFWIN brings together two projects: **UDFNT** (the Windows NT driver, up to
+1.1) and the **WINUDF** DOS and Windows 1.x - ME drivers (up to 1.2). They were
+merged in 1.3 and the whole project was renamed **UDFWIN** in 1.4. The NT
+driver is `udfwin.sys` and its service `Udfwin`; `udfinst` upgrades an
+installed WINUDF (1.2 - 1.3) or UDFNT (1.1 or earlier) by itself (see
+*Installing on Windows NT*). The DOS and Windows 1.x - ME part is described in
+full in **[MANUAL.md](MANUAL.md)**; the rest of this file is about the NT part.
 
 The NT driver is built like its siblings [EXTNT](https://github.com/ages2001/EXTNT),
 [BTRFSNT](https://github.com/ages2001/BTRFSNT),
@@ -47,7 +48,7 @@ next to `bin\DOS`. All options, how it works, tests and limitations:
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **File system** | UDF 1.02, 1.50, 2.00, 2.01, 2.50, 2.60 |
 | **Media** | hard and removable disks (512 - 4096-byte sectors), CD / DVD / BD drives, ISO / UDF bridge discs |
 | **Windows** | NT 3.1, 3.5, 3.51, 4.0, 2000, XP, Server 2003 (x86); XP x64 / Server 2003 x64 (amd64) |
@@ -153,13 +154,14 @@ udfinst /U           uninstall, and give Windows' own UDF driver back
 A restart applies the change. On 64-bit Windows run the amd64 `udfinst`; the
 32-bit one refuses to run there.
 
-**Coming from UDFNT 1.1 or earlier:** run the new `udfinst` as above. It turns
-the old `Udfnt` service off, removes `udfnt.sys` (or says it stays until it is
-removed by hand when it is in use) and installs `udfwin.sys` as `Udfwin`; an
-installation that started Windows from UDF (`/BOOT`) stays one. Settings kept
-under the old `Udfnt` key are not carried over: give the options to `udfinst`
-again. Boot views made by UDFNT's `udfboot` are still recognized and brought up
-to date by the new driver and `udfboot`.
+**Coming from WINUDF (1.2 - 1.3) or UDFNT (1.1 or earlier):** run the new
+`udfinst` as above. It turns the old `Winudf` and `Udfnt` services off, removes
+`winudf.sys` / `udfnt.sys` (or says one stays until it is removed by hand when
+it is in use) and installs `udfwin.sys` as `Udfwin`; an installation that
+started Windows from UDF (`/BOOT`) stays one. Settings kept under the old
+service key are not carried over: give the options to `udfinst` again. Boot
+views made by the old `udfboot` are still recognized and brought up to date by
+the new driver and `udfboot`.
 
 ## Settings
 

@@ -56,7 +56,7 @@ UDFWIN_DDB:
                                 ; own (0400h = Windows 95) as "damaged"; 030Ah
                                 ; loads on WfW 3.11 and on Windows 95/98/ME.
         dw 0                    ; Undefined_Device_ID: no services
-        db 1, 3                 ; version 1.3
+        db 1, 4                 ; version 1.4
         dw 0                    ; flags
         db 'UDFWIN  '           ; name
         dd 0A0010100h           ; FSD_Init_Order: after the IFS Manager

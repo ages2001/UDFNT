@@ -1,7 +1,31 @@
 UDFWIN - Changelog
 
-v1.3.0.0 (22 November 2026)
+v1.4.0.0 (29 November 2026)
 Changelog:
+- Renamed the project WINUDF -> UDFWIN: the Windows NT driver is now
+  udfwin.sys (service Udfwin), the DOS / Windows drivers are UDFWIN.EXE and
+  UDFWIN.VXD, and new volumes record *UDFWIN as their implementation. Volumes
+  and boot views written by WINUDF (1.2-1.3) or UDFNT (1.x) are still read,
+  and udfinst upgrades an installed WINUDF or UDFNT in place: it turns the old
+  Winudf / Udfnt service off, removes winudf.sys / udfnt.sys, migrates the
+  saved Windows-udfs image value, and carries a boot-start setup over.
+- ReactOS setup and booting from a UDF 2.50 volume (the driver built as
+  ReactOS' udfs.sys):
+  - Implemented FSCTL_GET_RETRIEVAL_POINTERS, so ReactOS' setup can find the
+    boot file's blocks and write the boot sector (issue #17).
+  - Fixed a bugcheck when a paging read built for an image section arrived
+    with a user buffer but no MDL (a null-MDL dereference in the non-cached
+    transfer); a temporary MDL is now built over the buffer (issue #18).
+  - Fixed a 0x139 list-entry bugcheck while the format handle's close tore
+    the volume down: the volume's file control block could be freed twice
+    (issue #16).
+  - A UDF 2.50 boot volume no longer appears under two drive letters: the
+    registry-recorded letter is claimed only for a Linux-type partition the
+    mount manager leaves unlettered, not for a type it letters itself
+    (issue #20).
+  - Issue #19 (the profile load reporting "Error 87") could not be
+    reproduced here without a ReactOS target; it rides the same setup / boot
+    path the fixes above correct and should be retested on 1.4.
 - Much faster writing of many files to removable media (USB sticks): the
   driver no longer writes each file to the disk and commits the whole volume
   as that file is closed (Explorer closes each file before opening the next,
@@ -22,38 +46,41 @@ Changelog:
   freed-block bitmap update rides the same flush as the integrity-descriptor
   close instead of a separate one, so crash-safe commits cost one sync less
   on slow media.
+
+v1.3.0.0 (22 November 2026)
+Changelog:
 - Documentation: README.md and MANUAL.md cross-reference each other and
   changelog.txt / LICENSE as Markdown links, and the WINDRV sibling table
-  (WINDISK, WINUSB, WINAUDIO, UDFWIN) links to each project's GitHub
-  repository (UDFWIN issues #13, #14).
+  (WINDISK, WINUSB, WINAUDIO, WINUDF) links to each project's GitHub
+  repository (WINUDF issues #13, #14).
 - A GitHub Actions workflow (.github/workflows/ci.yml) builds every part
   from a clean Ubuntu runner with stock packages and the public Open Watcom
   v2 snapshot - the NT driver (i386 + amd64) and Linux tools with mingw-w64
   plus an ASan/UBSan engine self-test (format, crash-safety cowtest, stress,
-  udfchk), and UDFWIN.EXE / UDFWIN.VXD with Open Watcom - so the toolchain
-  is reproducible (UDFWIN issue #15).
+  udfchk), and WINUDF.EXE / WINUDF.VXD with Open Watcom - so the toolchain
+  is reproducible (WINUDF issue #15).
 - The DOS / Windows redirector already carried the fixes for the long-name
-  open on MS-DOS 3.x (716Ch falls back from 6Ch to 3Dh, UDFWIN issue #9) and
+  open on MS-DOS 3.x (716Ch falls back from 6Ch to 3Dh, WINUDF issue #9) and
   the liberal IBM Interrupt Sharing Protocol header detection (only the 'KB'
-  signature is required, UDFWIN issue #7) from UDFWIN 1.2; 1.3 keeps them
+  signature is required, WINUDF issue #7) from WINUDF 1.2; 1.3 keeps them
   and the CI builds them.
-- Windows for Workgroups 3.11: UDFWIN.VXD now declares DDB SDK version 3.0A,
+- Windows for Workgroups 3.11: WINUDF.VXD now declares DDB SDK version 3.0A,
   so WfW 3.11 loads it instead of rejecting it as a damaged device file (it
   still loads on Windows 95/98/ME). UDF on WfW 3.11 is served by the
-  real-mode UDFWIN.EXE redirector, which works whether or not WfW's 32-bit
+  real-mode WINUDF.EXE redirector, which works whether or not WfW's 32-bit
   file access is on (tested under QEMU in File Manager with
   32BitFileAccess=on). A native protected-mode IFS driver is not provided
-  for WfW 3.11: its IFS Manager differs from the Windows 95 one UDFWIN.VXD
+  for WfW 3.11: its IFS Manager differs from the Windows 95 one WINUDF.VXD
   targets (IFSMgr on VMM device 0484h not 0040h, different service ordinals
   and I/O Supervisor registration). See MANUAL.md.
-- UDFWIN and UDFNT are one project now, UDFWIN: the DOS / Windows 1.x - ME
-  drivers (UDFWIN.EXE, UDFWIN.VXD) and the Windows NT driver, renamed
-  udfwin.sys (service Udfwin). One repository, one version; binaries in
+- WINUDF and UDFNT are one project now, WINUDF: the DOS / Windows 1.x - ME
+  drivers (WINUDF.EXE, WINUDF.VXD) and the Windows NT driver, renamed
+  winudf.sys (service Winudf). One repository, one version; binaries in
   bin/DOS, bin/WIN3X, bin/WIN9X, bin/NT/i386 and bin/NT/amd64.
 - udfinst replaces an installed UDFNT: the Udfnt service goes off, udfnt.sys
   is removed, a boot-start installation stays one. Boot views made by
   UDFNT's udfboot are still recognized and kept up to date. Volumes record
-  *UDFWIN as their implementation.
+  *WINUDF as their implementation.
 - Added (issue #4): Windows-style 8.3 names (PROGRA~1, PR349A~1) for every
   long name: in listings, wildcard matches, opens and GetShortPathName.
   Registry ShortNames=0 turns them off.
@@ -139,13 +166,13 @@ v1.0.0.0 (UDFNT, the Windows NT driver)
 Changelog:
 - Initial Release.
 
-1.2 (UDFWIN for DOS / Windows 1.x - ME, 2 November 2026)
+1.2 (WINUDF for DOS / Windows 1.x - ME, 2 November 2026)
 Changelog:
-- Program Manager (Windows 3.x): an Uninstall UDFWIN item with a red cross
+- Program Manager (Windows 3.x): an Uninstall WINUDF item with a red cross
   on the disk icon (Windows closes, UNINUDF /REBOOT runs and restarts the
   computer). The banner lists the systems (DOS, Windows
   1.x/2.x/3.x/95/98/ME).
-- Windows 95/98/ME: programs on UDF discs (and UDFWIN's own installer) no
+- Windows 95/98/ME: programs on UDF discs (and WINUDF's own installer) no
   longer crash with 0xC0000005: the buffer of a read or write is locked
   before the driver starts.
 - Extents of files written or filled are never longer than an extent can
@@ -162,15 +189,15 @@ Changelog:
   job file table.
 - Unloading follows interrupt handlers whose IISP header has a jump of any
   kind before the 'KB' signature.
-- The texts of UDFWIN.EXE, the VxD and the documentation name Windows 1.0 to
+- The texts of WINUDF.EXE, the VxD and the documentation name Windows 1.0 to
   ME.
 
-1.1 (UDFWIN for DOS / Windows 1.x - ME, 26 October 2026)
+1.1 (WINUDF for DOS / Windows 1.x - ME, 26 October 2026)
 Changelog:
-- Long file names in DOS: UDFWIN.EXE answers the long file name API of
+- Long file names in DOS: WINUDF.EXE answers the long file name API of
   MS-DOS 7 (INT 21h AX=71xxh); free space (7303h) and 64-bit file positions
   (7142h).
-- UDFWIN.EXE can be loaded high (about 70 KB resident); its handlers follow
+- WINUDF.EXE can be loaded high (about 70 KB resident); its handlers follow
   the IBM interrupt sharing protocol, so it unloads (/U) after other TSRs.
 - Works next to SHSUCDX and MSCDEX.
 - Fixed unloading and the "already loaded" check; Windows 98 freezing on UDF
@@ -181,9 +208,9 @@ Changelog:
   when the disk is removed safely.
 - MS-DOS 7.0, 7.1, 8.0 and FreeDOS support.
 
-1.0 (UDFWIN for DOS / Windows 1.x - ME, 12 October 2026)
+1.0 (WINUDF for DOS / Windows 1.x - ME, 12 October 2026)
 Changelog:
-- First release: UDF 1.02 - 2.60 read / write, UDFWIN.EXE for DOS and
-  Windows 1.0x - 3.11, UDFWIN.VXD for Windows 95 / 98 / ME. Update of 14
+- First release: UDF 1.02 - 2.60 read / write, WINUDF.EXE for DOS and
+  Windows 1.0x - 3.11, WINUDF.VXD for Windows 95 / 98 / ME. Update of 14
   October: the package split into bin/DOS, bin/WIN3X and bin/WIN9X; English
   documentation.

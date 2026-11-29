@@ -1,4 +1,4 @@
-# UDFWIN 1.3 — UDF file system for DOS, Windows 1.x / 2.x / 3.x / 95 / 98 / ME
+# UDFWIN 1.4 — UDF file system for DOS, Windows 1.x / 2.x / 3.x / 95 / 98 / ME
 
 The complete manual of the DOS and Windows 1.x – ME part. **[README.md](README.md)** has the short
 overview, the installation and the Windows NT part (`udfwin.sys`, `bin/NT`), which was
@@ -254,8 +254,13 @@ host); INSTUDF / UNINUDF in DOS / Windows 3.1 without duplicate entries.
 
 ## Version history
 
+**1.4 (29 November 2026)** — the project was renamed from WINUDF to UDFWIN: the DOS redirector is
+`UDFWIN.EXE` and the Windows 95 / 98 / ME driver `UDFWIN.VXD` (DDB version 1.4). The DOS and Windows
+1.x – ME drivers are otherwise unchanged; the Windows NT part's changes (ReactOS setup / boot fixes)
+are in [changelog.txt](changelog.txt).
+
 **1.3 (22 November 2026)** — merged with UDFNT (now the Windows NT part, see [README.md](README.md) and
-[changelog.txt](changelog.txt)); on WfW 3.11 `UDFWIN.VXD` now loads (DDB SDK version 3.0A) instead of being
+[changelog.txt](changelog.txt)); on WfW 3.11 `WINUDF.VXD` now loads (DDB SDK version 3.0A) instead of being
 rejected as damaged, and the manual documents 32-bit file access there; the DOS and Windows
 1.x – ME drivers are otherwise unchanged.
 
@@ -264,8 +269,8 @@ rejected as damaged, and the manual documents 32-bit file access there; the DOS 
 
 Changelog:
 
-- Program Manager (Windows 3.x): an **Uninstall UDFWIN** item with a red cross on the disk icon (Windows closes, `UNINUDF /REBOOT` runs and restarts the computer). The banner lists the systems (DOS, Windows 1.x/2.x/3.x/95/98/ME).
-- Windows 95/98/ME: programs on UDF discs (and UDFWIN's own installer) no longer crash with 0xC0000005. The buffer of a read or write is locked before the driver starts: a page of the program's own image could be paged in from the same disc in the middle of the request, and the page-in then used the driver's block cache and transfer buffer, so the program got the data of the page-in.
+- Program Manager (Windows 3.x): an **Uninstall WINUDF** item with a red cross on the disk icon (Windows closes, `UNINUDF /REBOOT` runs and restarts the computer). The banner lists the systems (DOS, Windows 1.x/2.x/3.x/95/98/ME).
+- Windows 95/98/ME: programs on UDF discs (and WINUDF's own installer) no longer crash with 0xC0000005. The buffer of a read or write is locked before the driver starts: a page of the program's own image could be paged in from the same disc in the middle of the request, and the page-in then used the driver's block cache and transfer buffer, so the program got the data of the page-in.
 - Extents of files written or filled are never longer than an extent can describe (just under 1 GB): a hole filled at once was one extent of any size (and its length overflowed into the type bits); merging blocks into the last extent can no longer overflow either.
 - DOS: buffers are normalized before device transfers, so a 32 KB transfer never runs past the end of a 64 KB segment.
 - Long file names: INT 21h 716Ch passes the caller's mode, attributes and action to DOS as they are (the create action was masked off); on DOS 3.x, which has no function 6Ch, the file is opened with function 3Dh (issues #9, #12).
@@ -273,27 +278,27 @@ Changelog:
 - The high dword of a file position beyond 4 GB is kept in the file's system file table entry (offset 07h, free for a redirector) instead of a table of eight entries: any number of open files can be beyond 4 GB (issue #10).
 - Before staying resident, handles 0-19 are closed without looking at the job file table (issue #8).
 - Unloading follows interrupt handlers whose IISP header has a jump of any kind before the 'KB' signature (issue #7).
-- The texts of UDFWIN.EXE, the VxD and the documentation name Windows 1.0 to ME.
+- The texts of WINUDF.EXE, the VxD and the documentation name Windows 1.0 to ME.
 
 
 **1.1 (26 October 2026)**
 
 Changelog:
 
-- Added long file names in DOS: UDFWIN.EXE answers the long file name API of MS-DOS 7 (INT 21h AX=71xxh: find first / next, open / create, attributes, rename, delete, directories, short / long name, file times), so DIR, COPY and other programs of MS-DOS 7.x show and use the long names of UDF disks; free space (7303h) and 64-bit file positions (7142h) for files of 4 GB and more.
-- UDFWIN.EXE is a regular DOS program that can be loaded high (`LH`), about 70 KB resident; its interrupt handlers follow the IBM interrupt sharing protocol, so it unloads (`/U`) after other TSRs that hooked the same interrupts.
+- Added long file names in DOS: WINUDF.EXE answers the long file name API of MS-DOS 7 (INT 21h AX=71xxh: find first / next, open / create, attributes, rename, delete, directories, short / long name, file times), so DIR, COPY and other programs of MS-DOS 7.x show and use the long names of UDF disks; free space (7303h) and 64-bit file positions (7142h) for files of 4 GB and more.
+- WINUDF.EXE is a regular DOS program that can be loaded high (`LH`), about 70 KB resident; its interrupt handlers follow the IBM interrupt sharing protocol, so it unloads (`/U`) after other TSRs that hooked the same interrupts.
 - Works next to SHSUCDX (UDF DVDs of SHSUCDX's drives) and MSCDEX.
 - Fixed unloading and the "already loaded" check.
 - Fixed Windows 98 freezing on UDF disks in partitions Windows 9x calls unformatted (they are read through the BIOS path now).
 - Fixed the "disk structure is corrupted" error when copying folders to UDF disks in Windows 98.
-- Fixed WritePrivateProfileString (INI files) and Explorer writing desktop.ini hanging on UDF drives in Windows 95/98/ME: UDFWIN.VXD answers the drive IOCTLs (removable, remote, drive map) itself.
+- Fixed WritePrivateProfileString (INI files) and Explorer writing desktop.ini hanging on UDF drives in Windows 95/98/ME: WINUDF.VXD answers the drive IOCTLs (removable, remote, drive map) itself.
 - Added writing to Windows 10 UDF 2.60 disks (metadata bitmap embedded in its file entry).
 - The volume is written and closed when the disk is removed safely.
-- Added MS-DOS 7.0, 7.1, 8.0 and FreeDOS support; the installer puts UDFWIN.EXE into AUTOEXEC.BAT there too (only Windows 95/98/ME use DOSSTART.BAT).
+- Added MS-DOS 7.0, 7.1, 8.0 and FreeDOS support; the installer puts WINUDF.EXE into AUTOEXEC.BAT there too (only Windows 95/98/ME use DOSSTART.BAT).
 - The documentation is split into [README.md](README.md) (overview, installation) and this manual (all details).
 
-**1.0 (12 October 2026)** — first release: UDF 1.02–2.60 read / write, `UDFWIN.EXE` for DOS
-and Windows 1.0x–3.11, `UDFWIN.VXD` for Windows 95 / 98 / ME.
+**1.0 (12 October 2026)** — first release: UDF 1.02–2.60 read / write, `WINUDF.EXE` for DOS
+and Windows 1.0x–3.11, `WINUDF.VXD` for Windows 95 / 98 / ME.
 
 **1.0 update (14 October 2026):** the package is split into `bin/DOS`, `bin/WIN3X` and
 `bin/WIN9X`; English documentation.
