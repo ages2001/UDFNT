@@ -1,7 +1,7 @@
 /* udf.h - UDF file system core: ECMA-167 / OSTA UDF 1.02, 1.50, 2.00, 2.01, 2.50 and 2.60
    volumes on CD, DVD and BD media and on disks, read and write. The same sources make the
-   DOS redirector WINUDF.EXE (16-bit, UDF_DOS16), the Windows 95/98/ME file system driver
-   WINUDF.VXD (32-bit) and the test program of the host (UDF_HOST).
+   DOS redirector UDFWIN.EXE (16-bit, UDF_DOS16), the Windows 95/98/ME file system driver
+   UDFWIN.VXD (32-bit) and the test program of the host (UDF_HOST).
 
    Partitions: physical (type 1), virtual (VAT of UDF 1.50 and 2.00+, write-once media),
    sparable (sparing tables) and metadata (metadata file, mirror and bitmap of UDF 2.50+).

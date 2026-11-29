@@ -1,5 +1,5 @@
 /*
- * WINUDF - private file system controls (driver and tools)
+ * UDFWIN - private file system controls (driver and tools)
  *
  *   UDN_FSCTL_QUERY_VOLUME  any handle of the volume: UDN_VOLUME_INFO
  *   UDN_FSCTL_GET_POSIX     any file handle: UDN_POSIX_INFO (mode, owner,
@@ -34,7 +34,7 @@ typedef struct _UDN_VOLUME_INFO {
     ULONG       Files;              /* as the integrity descriptor counts them */
     ULONG       Directories;
     ULONG       ReadOnly;           /* mounted read-only (asked or forced) */
-    ULONG       ReadOnlyForced;     /* a feature or state WINUDF cannot write */
+    ULONG       ReadOnlyForced;     /* a feature or state UDFWIN cannot write */
     ULONG       Commits;            /* transactions written */
     UCHAR       Uuid[16];
     char        Label[64];

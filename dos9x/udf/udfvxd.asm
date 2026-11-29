@@ -1,6 +1,6 @@
-; udfvxd.asm - WINUDF.VXD: DDB, control dispatch and the VMM, IFS Manager and I/O Supervisor
+; udfvxd.asm - UDFWIN.VXD: DDB, control dispatch and the VMM, IFS Manager and I/O Supervisor
 ; services used by the C part (udfvxd.c), as cdecl functions that keep EBX, ESI, EDI, EBP.
-; Static VxD of Windows 95/98/ME, loaded by SYSTEM.INI [386Enh] device=WINUDF.VXD.
+; Static VxD of Windows 95/98/ME, loaded by SYSTEM.INI [386Enh] device=UDFWIN.VXD.
         bits 32
 
 %macro VMMCALL 1
@@ -48,8 +48,8 @@ segment _LDATA public class=CODE use32 align=16
 extern _udf_vxd_init
 
 segment _LDATA
-global WINUDF_DDB
-WINUDF_DDB:
+global UDFWIN_DDB
+UDFWIN_DDB:
         dd 0                    ; next
         dw 030Ah                ; DDB SDK version: 3.0A. WfW 3.11's VxD loader
                                 ; rejects a VxD whose SDK version is above its
@@ -58,7 +58,7 @@ WINUDF_DDB:
         dw 0                    ; Undefined_Device_ID: no services
         db 1, 3                 ; version 1.3
         dw 0                    ; flags
-        db 'WINUDF  '           ; name
+        db 'UDFWIN  '           ; name
         dd 0A0010100h           ; FSD_Init_Order: after the IFS Manager
         dd Control
         dd 0, 0                 ; V86 / PM API

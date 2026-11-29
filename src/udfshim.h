@@ -1,11 +1,12 @@
-/* WINUDF - the FAT16 boot view of a UDF volume (see udfshim.c) */
+/* UDFWIN - the FAT16 boot view of a UDF volume (see udfshim.c) */
 #ifndef _UDFSHIM_H_
 #define _UDFSHIM_H_
 
 #include "udfeng.h"
 
-#define UDF_SHIM_OEM            "WINUDFB1"       /* bytes 3-10 of sector 0 */
-#define UDF_SHIM_OEM_OLD        "UDFNTBT1"       /* written by UDFNT 1.x: still recognized */
+#define UDF_SHIM_OEM            "UDFWINB1"       /* bytes 3-10 of sector 0 */
+#define UDF_SHIM_OEM_OLD        "WINUDFB1"       /* written by WINUDF 1.2-1.3: still recognized */
+#define UDF_SHIM_OEM_OLDER      "UDFNTBT1"       /* written by UDFNT 1.x: still recognized */
 #define UDF_SHIM_WINDIR         0x3F0           /* the Windows directory, 16 bytes, in sector 1 */
 #define UDF_SHIM_CODE_SIZE      1024
 #define UDF_SHIM_AREA_NAME      "UDFBOOT.SYS"   /* the boot area: a hidden system file in the root */

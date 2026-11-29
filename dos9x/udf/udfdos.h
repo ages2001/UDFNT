@@ -1,4 +1,4 @@
-/* udfdos.h - WINUDF.EXE (DOS redirector): shared definitions of udfdos.c and udfinit.c */
+/* udfdos.h - UDFWIN.EXE (DOS redirector): shared definitions of udfdos.c and udfinit.c */
 #ifndef UDFDOS_H
 #define UDFDOS_H
 

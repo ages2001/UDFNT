@@ -1,6 +1,6 @@
 /*
- * WINUDF - IRP_MJ_FILE_SYSTEM_CONTROL (mount, verify, lock/unlock,
- * dismount, queries, WINUDF's own controls) and IRP_MJ_PNP
+ * UDFWIN - IRP_MJ_FILE_SYSTEM_CONTROL (mount, verify, lock/unlock,
+ * dismount, queries, UDFWIN's own controls) and IRP_MJ_PNP
  */
 
 #include "udn.h"
@@ -821,7 +821,7 @@ UdnMarkVolumeDirtyRequest (
     return Status;
 }
 
-/* WINUDF's own controls (extctl.h) */
+/* UDFWIN's own controls (extctl.h) */
 static NTSTATUS
 UdnPrivateRequest (
     PUDN_IRP_CONTEXT Ctx,

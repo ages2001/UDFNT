@@ -1,7 +1,7 @@
-/* udflfn.c - WINUDF.EXE, resident part: the long file name functions of INT 21h (AX=71xxh)
+/* udflfn.c - UDFWIN.EXE, resident part: the long file name functions of INT 21h (AX=71xxh)
    for UDF drives in plain DOS, as Windows 95/98/ME offer them in their MS-DOS boxes, and
    the 64-bit file position of Enhanced DR-DOS (AX=7142h) for files on UDF drives (UDF files
-   can be larger than 4 GB). DOS never passes these functions to a redirector: WINUDF hooks
+   can be larger than 4 GB). DOS never passes these functions to a redirector: UDFWIN hooks
    INT 21h and serves them itself (the code that DOSLFN has for FAT drives). Part of
    udfdos.c (it shares its helpers and the node, entry and name buffers).
 

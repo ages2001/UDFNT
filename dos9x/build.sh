@@ -292,7 +292,7 @@ wlink @$OBJ/win/wincam.lnk
 
 fi
 
-# WINUDF: UDF file system. WINUDF.EXE, the DOS redirector (tiny model .COM image, the part
+# UDFWIN: UDF file system. UDFWIN.EXE, the DOS redirector (tiny model .COM image, the part
 # after its resident data is dropped when it stays resident)
 if [ $HAVE_UDF = 1 ]; then
   F=$OBJ/udf
@@ -303,30 +303,30 @@ if [ $HAVE_UDF = 1 ]; then
   wcc $UF -nt=INIT_TEXT -nc=INITCODE -fo=$F/udfinit.obj $SRC/udf/udfinit.c
   {
     echo "format dos"
-    echo "name $(dest udf)/WINUDF.EXE"
-    echo "option quiet, map=$F/winudf.map, nodefaultlibs"
+    echo "name $(dest udf)/UDFWIN.EXE"
+    echo "option quiet, map=$F/udfwin.map, nodefaultlibs"
     echo "library $WATCOM/lib286/dos/clibs.lib"
     echo "file $F/udfdos_a.obj, $F/udfdos.obj, $F/udfcore.obj, $F/udfwr.obj, $F/udfinit.obj"
-  } > $F/winudf.lnk
-  wlink @$F/winudf.lnk
-  # WINUDF.VXD: the file system driver of Windows 95/98/ME (static VxD, SYSTEM.INI device=)
+  } > $F/udfwin.lnk
+  wlink @$F/udfwin.lnk
+  # UDFWIN.VXD: the file system driver of Windows 95/98/ME (static VxD, SYSTEM.INI device=)
   VF="-q -bt=windows -mf -s -zl -ox -wx -we -zp4 -ei -nt=_LTEXT -nc=CODE -I$SRC/udf"
   mkdir -p $F/vxd
   for f in udfcore udfwr udfvxd; do wcc386 $VF -fo=$F/vxd/$f.obj $SRC/udf/$f.c; done
   nasm -f obj -o $F/vxd/udfvxd_a.obj $SRC/udf/udfvxd.asm
   {
     echo "format windows vxd"
-    echo "name $(dest udf)/WINUDF.VXD"
-    echo "option nodefaultlibs, quiet, offset=0, map=$F/vxd/winudf.map"
+    echo "name $(dest udf)/UDFWIN.VXD"
+    echo "option nodefaultlibs, quiet, offset=0, map=$F/vxd/udfwin.map"
     echo "library $WATCOM/lib386/dos/clib3r.lib"
-    echo "option description 'WINUDF UDF file system driver for Windows 95/98/ME'"
+    echo "option description 'UDFWIN UDF file system driver for Windows 95/98/ME'"
     echo "segment _LTEXT preload nondiscardable"
     echo "segment _LDATA preload nondiscardable"
-    echo "export WINUDF_DDB.1"
+    echo "export UDFWIN_DDB.1"
     echo "file $F/vxd/udfvxd_a.obj, $F/vxd/udfvxd.obj, $F/vxd/udfcore.obj, $F/vxd/udfwr.obj"
-  } > $F/vxd/winudf.lnk
-  wlink @$F/vxd/winudf.lnk
-  python3 $FIXVXD $(dest udf)/WINUDF.VXD
+  } > $F/vxd/udfwin.lnk
+  wlink @$F/vxd/udfwin.lnk
+  python3 $FIXVXD $(dest udf)/UDFWIN.VXD
 fi
 
 # DOS tools (shared by WINDISK and WINUSB)

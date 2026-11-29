@@ -1,5 +1,5 @@
 /*
- * WINUDF - base types for building the shared UDF engine outside the
+ * UDFWIN - base types for building the shared UDF engine outside the
  * kernel (the tools and the Linux test harness). The driver build uses
  * ntifs.h instead (see udfeng.h).
  */

@@ -1,5 +1,5 @@
 /*
- * toolcrt.h - force-included prefix for building the WINUDF tools freestanding
+ * toolcrt.h - force-included prefix for building the UDFWIN tools freestanding
  * (see toolcrt.c). Provides the few C-library types and declarations the tools
  * need, so their <stdio.h>/<stdlib.h>/<string.h>/<ctype.h>/<time.h> can be
  * blocked (those pull in CRT-only macros like stderr/toupper). <windows.h> is

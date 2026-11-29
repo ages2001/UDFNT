@@ -1,10 +1,10 @@
 /*
- * WINUDF - the FAT16 view that lets Windows NT start from a UDF volume
+ * UDFWIN - the FAT16 view that lets Windows NT start from a UDF volume
  *
  * NTLDR reads only FAT and NTFS (and on 3.x HPFS). So the files it needs are
  * also given a FAT16 view, kept inside the UDF volume:
  *
- *   sectors 0-1     the WINUDF boot loader with a FAT16 BPB (UDF leaves the
+ *   sectors 0-1     the UDFWIN boot loader with a FAT16 BPB (UDF leaves the
  *                   first 32 KB of a volume unused)
  *   boot area       the blocks of UDFBOOT.SYS, a hidden system file in the
  *                   root that udffmt /BOOT (or udfboot) places low on the
@@ -22,7 +22,7 @@
  * FAT can reach, or not cut on the cluster grid, are moved inside, cluster
  * by cluster (the last cluster's tail stays the file's, recorded as
  * allocated past its end). Clusters the view does not use are marked bad.
- * While a volume has a view, WINUDF allocates in the window last, so the
+ * While a volume has a view, UDFWIN allocates in the window last, so the
  * boot files can grow in place.
  */
 
@@ -191,7 +191,9 @@ ShCommit(SHIM *S)
 BOOLEAN
 UdfShimPresent(const UCHAR *Sector0)
 {
-    return (BOOLEAN)((!UdfMemCmp(Sector0 + 3, UDF_SHIM_OEM, 8) || !UdfMemCmp(Sector0 + 3, UDF_SHIM_OEM_OLD, 8)) &&
+    return (BOOLEAN)((!UdfMemCmp(Sector0 + 3, UDF_SHIM_OEM, 8) ||
+                      !UdfMemCmp(Sector0 + 3, UDF_SHIM_OEM_OLD, 8) ||
+                      !UdfMemCmp(Sector0 + 3, UDF_SHIM_OEM_OLDER, 8)) &&
                      Sector0[510] == 0x55 && Sector0[511] == 0xAA);
 }
 
@@ -996,7 +998,7 @@ WriteBootSector(SHIM *S, const UCHAR *Code)
     B[0x20] = (UCHAR)Total; B[0x21] = (UCHAR)(Total >> 8); B[0x22] = (UCHAR)(Total >> 16); B[0x23] = (UCHAR)(Total >> 24);
     B[0x24] = 0x80; B[0x25] = 0; B[0x26] = 0x29;
     B[0x27] = (UCHAR)Serial; B[0x28] = (UCHAR)(Serial >> 8); B[0x29] = (UCHAR)(Serial >> 16); B[0x2A] = (UCHAR)(Serial >> 24);
-    UdfMemCopy(B + 0x2B, "WINUDF BOOT", 11);
+    UdfMemCopy(B + 0x2B, "UDFWIN BOOT", 11);
     UdfMemCopy(B + 0x36, "FAT16   ", 8);
     ShFill(B + UDF_SHIM_WINDIR, 0, 16);
     UdfMemCopy(B + UDF_SHIM_WINDIR, S->R->WinDir, ShLen(S->R->WinDir));

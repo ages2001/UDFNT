@@ -1,5 +1,5 @@
 /*
- * WINUDF - fast I/O and cache manager callbacks
+ * UDFWIN - fast I/O and cache manager callbacks
  */
 
 #include "udn.h"

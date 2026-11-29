@@ -1,5 +1,5 @@
 /*
- * WINUDF - udfchk: checks (and with /F repairs) a UDF volume.
+ * UDFWIN - udfchk: checks (and with /F repairs) a UDF volume.
  *
  *   udfchk E: [/F] [/V]
  *   udfchk \\.\PhysicalDriveN /P:n [/F] [/V]

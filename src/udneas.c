@@ -1,5 +1,5 @@
 /*
- * WINUDF - extended attributes: IRP_MJ_QUERY_EA, IRP_MJ_SET_EA and the EAs
+ * UDFWIN - extended attributes: IRP_MJ_QUERY_EA, IRP_MJ_SET_EA and the EAs
  * given at create
  *
  * NT EAs are kept as ext xattrs in the user namespace ("user." + the EA

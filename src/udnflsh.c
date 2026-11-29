@@ -1,7 +1,7 @@
 /*
- * WINUDF - IRP_MJ_FLUSH_BUFFERS, IRP_MJ_SHUTDOWN and the volume's in-use state
+ * UDFWIN - IRP_MJ_FLUSH_BUFFERS, IRP_MJ_SHUTDOWN and the volume's in-use state
  *
- * While WINUDF may change a volume, the volume says so on the disk, as Linux
+ * While UDFWIN may change a volume, the volume says so on the disk, as Linux
  * does: with a journal the needs_recovery flag is set (a crash leaves the
  * journal to replay), without one the clean state is cleared (fsck checks
  * it). UfxStartWriting does that at mount; UfxStopWriting - last commit,

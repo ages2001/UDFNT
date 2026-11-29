@@ -1,5 +1,5 @@
 /*
- * WINUDF - the metadata block cache and plain block I/O.
+ * UDFWIN - the metadata block cache and plain block I/O.
  *
  * Blocks are keyed by their volume block number. A block of the metadata
  * partition also knows where its mirror copy is: writing it writes both.

@@ -1,8 +1,8 @@
-# Reproducible build of every part of WINUDF on a clean Ubuntu runner.
+# Reproducible build of every part of UDFWIN on a clean Ubuntu runner.
 #
 #   nt-and-tools : the Windows NT driver (i386 + amd64) with the mingw-w64 DDK
 #                  headers, the Linux engine tools, and a short engine self-test.
-#   dos-9x       : WINUDF.EXE / WINUDF.VXD and the DOS tools with Open Watcom v2.
+#   dos-9x       : UDFWIN.EXE / UDFWIN.VXD and the DOS tools with Open Watcom v2.
 #
 # No Visual C++, no Windows DDK/WDK and no Open Watcom checked into the tree:
 # the toolchains are the stock Ubuntu packages and the public Open Watcom v2
@@ -56,7 +56,7 @@ jobs:
       - name: Upload the Windows NT binaries
         uses: actions/upload-artifact@v4
         with:
-          name: winudf-nt
+          name: udfwin-nt
           path: out/
 
   dos-9x:
@@ -79,11 +79,11 @@ jobs:
           tar -xJf ow.tar.xz -C ow
           chmod +x ow/binl64/* || true
 
-      - name: Build WINUDF.EXE, WINUDF.VXD and the DOS tools
+      - name: Build UDFWIN.EXE, UDFWIN.VXD and the DOS tools
         run: WATCOM="$PWD/ow" OUT="$PWD/ci-bin" bash dos9x/build.sh
 
       - name: Upload the DOS / Windows 1.x - ME binaries
         uses: actions/upload-artifact@v4
         with:
-          name: winudf-dos-9x
+          name: udfwin-dos-9x
           path: ci-bin/

@@ -1,8 +1,8 @@
-/* udfvxd.c - WINUDF.VXD: the UDF file system driver (FSD) of the IFS Manager of Windows
+/* udfvxd.c - UDFWIN.VXD: the UDF file system driver (FSD) of the IFS Manager of Windows
    95/98/ME. It mounts UDF volumes on the drives of the I/O Supervisor (CD, DVD and BD drives,
    removable and fixed disks), reads and writes them with I/O requests to the drive, and
    answers the volume and file handle functions of the IFS Manager: long and 8.3 names
-   (the UDF method for the short names, as WINUDF.EXE in DOS), find, open, create, read,
+   (the UDF method for the short names, as UDFWIN.EXE in DOS), find, open, create, read,
    write, delete, rename, directories, attributes and times. The file system work is the
    core of udfcore.c and udfwr.c; a semaphore lets one request at a time into it. */
 #include "udf.h"
@@ -422,7 +422,7 @@ static int ios_io(struct wvol *w, u16 func, u64 lba, u32 count, u8 *buf)
     vx_sti();
     w->laststat = r->status;
     if (r->status >= IORS_ERROR) {
-        DLOG(("WINUDF: I/O %w lba %x n %x status %w\r\n", func, (u32)lba, count, r->status));
+        DLOG(("UDFWIN: I/O %w lba %x n %x status %w\r\n", func, (u32)lba, count, r->status));
         return r->status;
     }
     return 0;
@@ -872,7 +872,7 @@ static int mount(struct wvol *w)
     if (r && !w->cdrom && w->laststat == IORS_UNFORMATTED && vx_v86buf && bios_find(w) == 0) {
         udf_cache_drop(&w->v);
         r = udf_mount(&w->v, &w->dev, 0, 0);
-        DLOG(("WINUDF: drive %b through the BIOS: unit %b partition at %x -> %x\r\n", w->drive, w->bunit,
+        DLOG(("UDFWIN: drive %b through the BIOS: unit %b partition at %x -> %x\r\n", w->drive, w->bunit,
               w->pstart, (u32)r));
         if (r) w->bunit = 0;
     }
@@ -908,7 +908,7 @@ static int do_mount(struct ioreq *ir)
     int r;
     if (!w) return E_NOMEM;
     r = mount(w);
-    DLOG(("WINUDF: mount %b: vrp %x bs %x dcb %x type %b sectors %x -> %x\r\n", drive, (u32)vrp,
+    DLOG(("UDFWIN: mount %b: vrp %x bs %x dcb %x type %b sectors %x -> %x\r\n", drive, (u32)vrp,
           vrp->block_size, drive_dcb(drive), w->cdrom, (u32)w->dev.sectors, (u32)r));
     if (r) {
         vol_free(w);
@@ -943,7 +943,7 @@ static int do_verify(struct ioreq *ir)
     r = mount(t);
     if (r == 0 && vol_same(&t->v, &w->v)) same = 1;
     vol_free(t);
-    DLOG(("WINUDF: verify %b -> %x\r\n", w->drive, (u32)same));
+    DLOG(("UDFWIN: verify %b -> %x\r\n", w->drive, (u32)same));
     if (same) {
         udf_cache_drop(&w->v);
         return 0;
@@ -1032,7 +1032,7 @@ static int __cdecl fs_open(struct ioreq *ir)
         goto out;
     }
     r = walk(w, ir->ppath, &last, &llen);
-    DLOG(("WINUDF: open %u act %b fl %b attr %x uf %u -> %x\r\n", last ? last : (const u16 *)"\0",
+    DLOG(("UDFWIN: open %u act %b fl %b attr %x uf %u -> %x\r\n", last ? last : (const u16 *)"\0",
           act, ir->flags, attr, (attr & FF_KEEP_CASE) ? (const u16 *)ir->aux2 : (const u16 *)"\0", (u32)r));
     if (r && r != UE_NOTFOUND) {
         r = r == WALK_NOPATH ? E_NOPATH : err(r);
@@ -1161,7 +1161,7 @@ static int __cdecl fs_delete(struct ioreq *ir)
     u16 llen;
     int r;
     enter();
-    DLOG(("WINUDF: delete fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: delete fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (!udf_writable(&w->v)) {
         r = E_WRPROT;
         goto out;
@@ -1260,7 +1260,7 @@ static int __cdecl fs_dir(struct ioreq *ir)
     u16 llen;
     int r;
     enter();
-    DLOG(("WINUDF: dir fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: dir fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     switch (ir->flags) {
     case 0:                                         /* CREATE_DIR */
         if (!udf_writable(&w->v)) {
@@ -1322,7 +1322,7 @@ static int __cdecl fs_attrib(struct ioreq *ir)
     struct udf_node *n;
     struct udf_time t;
     enter();
-    DLOG(("WINUDF: attrib fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: attrib fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     r = walk(w, ir->ppath, 0, 0);
     if (r) {
         r = r == UE_NOTFOUND ? E_NOTFOUND : r == WALK_NOPATH ? E_NOPATH : err(r);
@@ -1388,7 +1388,7 @@ static int __cdecl fs_flush(struct ioreq *ir)
 {
     struct wvol *w = vol_of(ir);
     enter();
-    DLOG(("WINUDF: flush fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: flush fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (w && !w->dead) udf_sync(&w->v);
     leave();
     return ret(ir, 0);
@@ -1399,7 +1399,7 @@ static int __cdecl fs_diskinfo(struct ioreq *ir)
     struct wvol *w = vol_of(ir);
     u32 total, fr, spc = 1;
     enter();
-    DLOG(("WINUDF: diskinfo fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: diskinfo fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     total = udf_totalblocks(&w->v);
     fr = udf_writable(&w->v) ? udf_freeblocks(&w->v) : 0;
     if (ir->options & 1) {
@@ -1473,7 +1473,7 @@ static int __cdecl fs_rename(struct ioreq *ir)
     int r, n = 0;
     u32 dpos = 0xFFFFFFFFUL;
     enter();
-    DLOG(("WINUDF: rename fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: rename fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (!udf_writable(&w->v)) {
         r = E_WRPROT;
         goto out;
@@ -1728,7 +1728,7 @@ static int __cdecl fs_search(struct ioreq *ir)
     u16 slot;
     struct srch *s;
     enter();
-    DLOG(("WINUDF: search fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: search fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (ir->flags == 0) {                           /* SEARCH_FIRST */
         const u16 *last;
         u16 llen, i, best = 0;
@@ -1796,7 +1796,7 @@ static int __cdecl fs_query(struct ioreq *ir)
     struct wvol *w = vol_of(ir);
     int r = 0;
     enter();
-    DLOG(("WINUDF: query fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: query fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (ir->options == 2) {
         if (ir->data && ir->length >= 4) {
             ir->data[0] = 'U';
@@ -1816,8 +1816,8 @@ static int __cdecl fs_disconnect(struct ioreq *ir)
 {
     struct wvol *w = vol_of(ir);
     enter();
-    DLOG(("WINUDF: disconnect fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
-    DLOG(("WINUDF: disconnect %b refs %w\r\n", w ? w->drive : 0xFF, w ? w->refs : 0));
+    DLOG(("UDFWIN: disconnect fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: disconnect %b refs %w\r\n", w ? w->drive : 0xFF, w ? w->refs : 0));
     if (w) {
         srch_drop(w);
         udf_sync(&w->v);
@@ -1830,13 +1830,13 @@ static int __cdecl fs_disconnect(struct ioreq *ir)
 
 static int __cdecl fs_unsupported(struct ioreq *ir)
 {
-    DLOG(("WINUDF: unsupported fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: unsupported fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     return ret(ir, E_INVFUNC);
 }
 
 static int __cdecl fs_denied(struct ioreq *ir)
 {
-    DLOG(("WINUDF: denied fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: denied fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     return ret(ir, E_ACCESS);
 }
 
@@ -1857,7 +1857,7 @@ static int __cdecl fs_ioctl(struct ioreq *ir)
     u16 ax = *(u16 *)(c + 0x1C), cx = *(u16 *)(c + 0x18), bx = *(u16 *)(c + 0x10);
     int r = 0;
     enter();
-    DLOG(("WINUDF: ioctl fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: ioctl fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (ax == 0x440D && (cx == 0x0866 || cx == 0x4866)) {
         struct mid *m = (struct mid *)vx_map_flat(c, 0x3C14);
         u16 i;
@@ -2012,7 +2012,7 @@ static int __cdecl fs_findopen(struct ioreq *ir)
     int r;
     struct wfind *f;
     enter();
-    DLOG(("WINUDF: findopen fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: findopen fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     r = walk(w, ir->ppath, &last, &llen);
     if (r && r != UE_NOTFOUND) {
         r = r == WALK_NOPATH ? E_NOPATH : err(r);
@@ -2035,7 +2035,7 @@ static int __cdecl fs_findopen(struct ioreq *ir)
     }
     if ((f->attr & 0x3F) == FA_LABEL) f->label = 1;
     r = find_next(ir, f);
-    DLOG(("WINUDF: findopen %u attr %x -> %x\r\n", f->pat, f->attr, (u32)r));
+    DLOG(("UDFWIN: findopen %u attr %x -> %x\r\n", f->pat, f->attr, (u32)r));
     if (r) {
         vx_heap_free(f, 0);
         if (r == E_NOMORE) r = E_NOTFOUND;
@@ -2059,7 +2059,7 @@ static int __cdecl fs_findnext(struct ioreq *ir)
     struct wfind *f = (struct wfind *)ir->fh;
     int r;
     enter();
-    DLOG(("WINUDF: findnext fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: findnext fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     r = f->w->dead ? E_NOMORE : find_next(ir, f);
     leave();
     return ret(ir, r);
@@ -2074,7 +2074,7 @@ static int __cdecl fs_findclose(struct ioreq *ir)
 {
     struct wfind *f = (struct wfind *)ir->fh;
     enter();
-    DLOG(("WINUDF: findclose fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: findclose fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (f) {
         struct wvol *w = f->w;
         vx_heap_free(f, 0);
@@ -2116,7 +2116,7 @@ static int __cdecl fs_read(struct ioreq *ir)
     int r = 0;
     u32 lk = buf_lock(ir);
     enter();
-    DLOG(("WINUDF: read fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: read fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if ((h->mode & ACCESS_MODE) == 1) r = E_ACCESS;
     else if (o->w->dead) r = E_NOTREADY;
     else if (ir->length) {
@@ -2145,7 +2145,7 @@ static int __cdecl fs_write(struct ioreq *ir)
     int r = 0;
     u32 lk = buf_lock(ir);
     enter();
-    DLOG(("WINUDF: write fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: write fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if ((h->mode & ACCESS_MODE) == 0 || (h->mode & ACCESS_MODE) == 3) r = E_ACCESS;
     else if (w->dead) r = E_NOTREADY;
     else if (ir->length == 0) {
@@ -2171,7 +2171,7 @@ static int __cdecl fs_seek(struct ioreq *ir)
     struct whandle *h = (struct whandle *)ir->fh;
     int r = 0;
     enter();
-    DLOG(("WINUDF: seek fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: seek fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (ir->flags == 2) {                           /* FILE_END */
         s32 p = (s32)h->o->n.size + (s32)ir->pos;
         if (p < 0) r = 131;
@@ -2187,7 +2187,7 @@ static int __cdecl fs_close(struct ioreq *ir)
     struct wobj *o = h->o, **op;
     struct wvol *w = o->w;
     enter();
-    DLOG(("WINUDF: close fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: close fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (ir->flags == 2) {                           /* CLOSE_FINAL */
         u8 acc = (u8)(h->mode & ACCESS_MODE);
         for (pp = &o->handles; *pp; pp = &(*pp)->next)
@@ -2217,13 +2217,13 @@ static int __cdecl fs_close(struct ioreq *ir)
 
 static int __cdecl fs_commit(struct ioreq *ir)
 {
-    DLOG(("WINUDF: commit fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: commit fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     return ret(ir, 0);
 }
 
 static int __cdecl fs_locks(struct ioreq *ir)
 {
-    DLOG(("WINUDF: locks fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: locks fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     return ret(ir, ir->flags <= 1 ? 0 : E_INVFUNC);
 }
 
@@ -2234,7 +2234,7 @@ static int __cdecl fs_filetimes(struct ioreq *ir)
     struct udf_time t;
     int r = 0;
     enter();
-    DLOG(("WINUDF: filetimes fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: filetimes fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     switch (ir->flags) {
     case 0:
         ir->aux2 = t2dos(&o->n.mtime);
@@ -2269,7 +2269,7 @@ static int __cdecl fs_enumhandle(struct ioreq *ir)
     struct wobj *o = h->o;
     int r = 0;
     enter();
-    DLOG(("WINUDF: enumhandle fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
+    DLOG(("UDFWIN: enumhandle fl %b opt %w len %x pos %x\r\n", ir->flags, ir->options, ir->length, ir->pos));
     if (ir->flags == 0) {                           /* ENUMH_GETFILEINFO */
         u8 *b = ir->data;
         u64 ft;
@@ -2349,5 +2349,5 @@ void __cdecl udf_vxd_init(void)
        CDFS (ISO 9660 / Joliet of the bridge discs) like the UDF driver of Windows */
     if (ver >= 0x040A) vx_register_fsd(0, fs_mount, 0x40, 0, 3, IFSMGRVERSION);
     else vx_register_mount(fs_mount, IFSMGRVERSION, 0);
-    DLOG(("WINUDF: init vmm %w ilb %x tz %x\r\n", ver, ilb.service_rtn, (u32)tzbias));
+    DLOG(("UDFWIN: init vmm %w ilb %x tz %x\r\n", ver, ilb.service_rtn, (u32)tzbias));
 }

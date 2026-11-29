@@ -1,4 +1,4 @@
-/* udfdos.c - WINUDF.EXE, resident part: the DOS network redirector (INT 2Fh AH=11h) for
+/* udfdos.c - UDFWIN.EXE, resident part: the DOS network redirector (INT 2Fh AH=11h) for
    UDF volumes on CD/DVD/BD drives (through MSCDEX) and on disks (BIOS INT 13h extensions,
    WINDISK / WINUSB disks through their INT 2Fh API). DOS 3.1 and later, under Windows
    1.0x-3.11 in every mode as well. udfinit.c sets it up and finds the volumes. */
@@ -1361,7 +1361,7 @@ static void __far * __far *iisp_link(u8 vec, void __far *mine)
     return 0;
 }
 
-/* WINUDF API (INT 2Fh AH=D6h): AL=01h unload. Returns AX=0 and ES = the PSP of the
+/* UDFWIN API (INT 2Fh AH=D6h): AL=01h unload. Returns AX=0 and ES = the PSP of the
    resident program, AX=1 when INT 2Fh or INT 21h cannot be unhooked */
 int __cdecl api(void)
 {

@@ -1,4 +1,4 @@
-/* WINUDF - udfmkfs: lays out a new UDF volume (see udfmkfs.c) */
+/* UDFWIN - udfmkfs: lays out a new UDF volume (see udfmkfs.c) */
 #ifndef _UDFMKFS_H_
 #define _UDFMKFS_H_
 

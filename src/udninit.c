@@ -1,8 +1,8 @@
 /*
- * WINUDF - driver entry and settings
+ * UDFWIN - driver entry and settings
  *
  * Settings live in the service key (HKLM\System\CurrentControlSet\
- * Services\Winudf) and are read at every mount, so a change applies to
+ * Services\Udfwin) and are read at every mount, so a change applies to
  * volumes mounted afterwards:
  *
  *   EnableWriteSupport (REG_DWORD)  1 or missing: read/write, 0: read-only
@@ -40,7 +40,7 @@ UDN_DATA UdnData;
 #ifdef __GNUC__
 __attribute__((used))
 #endif
-const char UdnSignature[] = "WINUDF file system driver";
+const char UdnSignature[] = "UDFWIN file system driver";
 
 #ifdef UDN_CROSS
 PIRP UdnXTopLevelIrp;
@@ -163,7 +163,7 @@ DriverEntry (
     /* Bind the executive-resource API to the running kernel (Lite on NT 3.51+,
      * legacy on NT 3.1) before any resource is initialised. */
     if (!UdnResolveResourceApi()) {
-        DBGP("[WINUDF:resource API not found]\n");
+        DBGP("[UDFWIN:resource API not found]\n");
         return STATUS_PROCEDURE_NOT_FOUND;
     }
 #endif
@@ -205,7 +205,7 @@ DriverEntry (
      * (WDK / mingw) headers define for IRP_MJ_MAXIMUM_FUNCTION (0x1b), so a
      * loop to the header's maximum writes past the end of the kernel's array
      * and corrupts the adjacent pool block. Only the low majors exist on NT
-     * 3.1 anyway (no Power/WMI/PnP), so cap at the highest one WINUDF actually
+     * 3.1 anyway (no Power/WMI/PnP), so cap at the highest one UDFWIN actually
      * serves - IRP_MJ_CLEANUP (0x12), which every NT since 3.1 provides.
      */
 #ifdef UDN_NT31

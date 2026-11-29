@@ -1,5 +1,5 @@
 /*
- * WINUDF - udftool: the UDF engine on Linux (or Windows), for tests.
+ * UDFWIN - udftool: the UDF engine on Linux (or Windows), for tests.
  *
  *   udftool IMAGE info
  *   udftool IMAGE ls [PATH]          udftool IMAGE lsr [PATH]

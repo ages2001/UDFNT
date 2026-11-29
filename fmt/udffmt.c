@@ -1,12 +1,12 @@
 /*
- * WINUDF - udffmt: formats a volume (or an image file) as UDF.
+ * UDFWIN - udffmt: formats a volume (or an image file) as UDF.
  *
  *   udffmt E: [options]
  *   udffmt \\.\PhysicalDriveN /P:n [options]    partition n (1-4) of a disk
  *   udffmt IMAGE [options]                       an image file or device
  *
  * The partition type becomes 07h (installable file system), unless /T says
- * otherwise. The new volume is read back through the WINUDF engine before the
+ * otherwise. The new volume is read back through the UDFWIN engine before the
  * tool reports success.
  */
 #include "udfeng.h"

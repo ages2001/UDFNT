@@ -1,18 +1,18 @@
-# WINUDF - UDF file system for DOS, Windows 1.x - 3.x, 95 / 98 / ME and Windows NT
+# UDFWIN - UDF file system for DOS, Windows 1.x - 3.x, 95 / 98 / ME and Windows NT
 
-WINUDF reads and writes the **Universal Disk Format** - every revision from 1.02
+UDFWIN reads and writes the **Universal Disk Format** - every revision from 1.02
 to 2.60 - the file system of DVDs, Blu-ray discs, packet-written CDs and
 UDF-formatted disks and USB sticks, on every Windows from 1.0 up:
 
 | Part | Systems | Where |
 |---|---|---|
-| `WINUDF.EXE` (DOS redirector) | MS-DOS 3.10 - 8.0, FreeDOS; Windows 1.0x, 2.x, 3.0, 3.1, WfW 3.11 | `bin/DOS` |
-| `WINUDF.VXD` (IFS Manager file system driver) | Windows 95, 98, ME | `bin/WIN9X` |
-| `winudf.sys` (NT file system driver) and the tools | Windows NT 3.1, 3.5, 3.51, 4.0, 2000, XP, Server 2003 (x86); XP x64 / Server 2003 x64 (amd64) | `bin/NT/i386`, `bin/NT/amd64` |
+| `UDFWIN.EXE` (DOS redirector) | MS-DOS 3.10 - 8.0, FreeDOS; Windows 1.0x, 2.x, 3.0, 3.1, WfW 3.11 | `bin/DOS` |
+| `UDFWIN.VXD` (IFS Manager file system driver) | Windows 95, 98, ME | `bin/WIN9X` |
+| `udfwin.sys` (NT file system driver) and the tools | Windows NT 3.1, 3.5, 3.51, 4.0, 2000, XP, Server 2003 (x86); XP x64 / Server 2003 x64 (amd64) | `bin/NT/i386`, `bin/NT/amd64` |
 
-WINUDF 1.3 is the merge of two projects: **UDFNT** (the Windows NT driver, up
-to 1.1) and **WINUDF** for DOS and Windows 1.x - ME (up to 1.2). The NT driver
-is now called `winudf.sys` and its service `Winudf`; `udfinst` replaces an
+UDFWIN 1.3 is the merge of two projects: **UDFNT** (the Windows NT driver, up
+to 1.1) and **UDFWIN** for DOS and Windows 1.x - ME (up to 1.2). The NT driver
+is now called `udfwin.sys` and its service `Udfwin`; `udfinst` replaces an
 installed UDFNT by itself (see *Installing on Windows NT*). The DOS and
 Windows 1.x - ME part is described in full in **[MANUAL.md](MANUAL.md)**; the
 rest of this file is about the NT part.
@@ -31,14 +31,14 @@ From DOS (or an MS-DOS box of Windows 95 / 98 / ME), in `bin\DOS`:
 
 ```
 INSTUDF                      default directory, AUTOEXEC.BAT / SYSTEM.INI updated
-INSTUDF C:\DRV /O /L:R       another directory; options for WINUDF.EXE after /O (letters from R:)
+INSTUDF C:\DRV /O /L:R       another directory; options for UDFWIN.EXE after /O (letters from R:)
 UNINUDF                      uninstall
 ```
 
-DOS / Windows 3.x: `WINUDF.EXE` goes to AUTOEXEC.BAT after MSCDEX, `LASTDRIVE=Z`
+DOS / Windows 3.x: `UDFWIN.EXE` goes to AUTOEXEC.BAT after MSCDEX, `LASTDRIVE=Z`
 to CONFIG.SYS when needed; in Windows 3.x the UDF drives appear as network
-drives. Windows 95 / 98 / ME: `WINUDF.VXD` goes to `WINDOWS\SYSTEM` and
-`device=WINUDF.VXD` to `[386Enh]` of SYSTEM.INI. The `bin` tree has to stay
+drives. Windows 95 / 98 / ME: `UDFWIN.VXD` goes to `WINDOWS\SYSTEM` and
+`device=UDFWIN.VXD` to `[386Enh]` of SYSTEM.INI. The `bin` tree has to stay
 together: the installer takes the files of the other systems from the folders
 next to `bin\DOS`. All options, how it works, tests and limitations:
 [MANUAL.md](MANUAL.md).
@@ -66,7 +66,7 @@ CD drive. Every one of these systems started from a UDF volume (revisions
 
 After every run `udfchk` finds the volume clean and Linux 6.8 reads what
 Windows wrote byte for byte - and the other way round. Windows XP's own UDF
-reader reads volumes WINUDF formatted.
+reader reads volumes UDFWIN formatted.
 
 Volumes formatted by Windows 7 - 11 (`format /FS:UDF /R:2.50` or `/R:2.60`)
 are read and written too: their metadata bitmap kept inside its file entry,
@@ -133,7 +133,7 @@ what an interrupted Windows 11 2.60 format leaves ("Format failed").
 ## Installing on Windows NT
 
 `bin\NT\i386` holds the driver and tools for Windows NT 3.1 - XP and Server
-2003 (32-bit), `bin\NT\amd64` the same for XP x64 / Server 2003 x64. Copy `winudf.sys` and
+2003 (32-bit), `bin\NT\amd64` the same for XP x64 / Server 2003 x64. Copy `udfwin.sys` and
 `udfinst.exe` of the matching architecture to one folder and run, from an
 administrator account:
 
@@ -155,7 +155,7 @@ A restart applies the change. On 64-bit Windows run the amd64 `udfinst`; the
 
 **Coming from UDFNT 1.1 or earlier:** run the new `udfinst` as above. It turns
 the old `Udfnt` service off, removes `udfnt.sys` (or says it stays until it is
-removed by hand when it is in use) and installs `winudf.sys` as `Winudf`; an
+removed by hand when it is in use) and installs `udfwin.sys` as `Udfwin`; an
 installation that started Windows from UDF (`/BOOT`) stays one. Settings kept
 under the old `Udfnt` key are not carried over: give the options to `udfinst`
 again. Boot views made by UDFNT's `udfboot` are still recognized and brought up
@@ -163,7 +163,7 @@ to date by the new driver and `udfboot`.
 
 ## Settings
 
-Under `HKLM\SYSTEM\CurrentControlSet\Services\Winudf` (all `REG_DWORD`;
+Under `HKLM\SYSTEM\CurrentControlSet\Services\Udfwin` (all `REG_DWORD`;
 `udfinst` sets them):
 
 | Value | Default | Meaning |
@@ -211,27 +211,27 @@ an image file, on Windows and on Linux.
 NTLDR reads only FAT and NTFS, so the files it needs also get a **FAT16 view**
 kept inside the UDF volume:
 
-- the WINUDF boot loader sits in the 32 KB at the start that UDF leaves unused;
+- the UDFWIN boot loader sits in the 32 KB at the start that UDF leaves unused;
 - the FAT and its directories are in the hidden file `UDFBOOT.SYS`;
 - the FAT's clusters (4 KB, or one block if blocks are larger) **are** the
   UDF blocks of the files themselves, so the view always shows their current
   contents.
 
 Boot files lying outside the 65518 clusters the FAT reaches, or not on the
-cluster grid, are moved; WINUDF keeps that window for the boot files and brings
+cluster grid, are moved; UDFWIN keeps that window for the boot files and brings
 the view up to date at every shutdown.
 
 1. `udffmt X: /BOOT` (any revision; 512-byte sectors, no sparable partition).
 2. Copy NTLDR, NTDETECT.COM, BOOT.INI and the Windows tree onto it.
-3. Install WINUDF into that Windows as a boot driver: `udfinst /BOOT` on it
-   before copying, or the `Winudf` service with Start 0, ImagePath
-   `System32\drivers\winudf.sys`, in its own group "WINUDF" appended to
+3. Install UDFWIN into that Windows as a boot driver: `udfinst /BOOT` on it
+   before copying, or the `Udfwin` service with Start 0, ImagePath
+   `System32\drivers\udfwin.sys`, in its own group "UDFWIN" appended to
    `ServiceGroupOrder`.
 4. `udfboot X:` - writes the boot loader and the view; on disk images it also
    marks the partition active.
 
 Run `udfboot` again after NTLDR, the kernel, a HAL or a boot driver was changed
-by a system without WINUDF. Linux mounts the volume with `mount -t udf`.
+by a system without UDFWIN. Linux mounts the volume with `mount -t udf`.
 
 ## Limitations
 
@@ -251,7 +251,7 @@ On Linux with `gcc-mingw-w64-i686` / `gcc-mingw-w64-x86-64` (which ship the
 DDK headers), `binutils` and `python3` - no Visual C++ or WDK:
 
 ```
-sh build/build_cross.sh  OUTDIR     # i386: winudf.sys, udfinst.exe, udffmt.exe, udfboot.exe, udfchk.exe
+sh build/build_cross.sh  OUTDIR     # i386: udfwin.sys, udfinst.exe, udffmt.exe, udfboot.exe, udfchk.exe
 sh build/build_amd64.sh  OUTDIR     # amd64: the same for XP x64 / Server 2003 x64
 bash test/buildlinux.sh             # Linux: udftool (engine test tool), udffmt, udfboot, udfchk
 bash test/boottest.sh               # the boot view on many revisions and block sizes
@@ -276,7 +276,7 @@ Ready binaries are in `bin`; the NT i386 programs run on NT 3.1 and later.
 | `src/udn*.c` | the NT driver: IRP handlers, Cache Manager, drive letters |
 | `boot/udfboot.S` | the boot loader |
 | `fmt/`, `chk/`, `inst/`, `tools/` | the tools and the Linux test tool |
-| `dos9x/` | WINUDF for DOS, Windows 1.x - 3.x and 95 / 98 / ME (see [MANUAL.md](MANUAL.md)) |
+| `dos9x/` | UDFWIN for DOS, Windows 1.x - 3.x and 95 / 98 / ME (see [MANUAL.md](MANUAL.md)) |
 
 ## Version history
 

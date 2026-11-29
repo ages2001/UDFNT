@@ -1,5 +1,5 @@
 /*
- * WINUDF - the engine's host in the driver: device reads and writes for
+ * UDFWIN - the engine's host in the driver: device reads and writes for
  * the engine (staged through nonpaged memory, any alignment), memory, the
  * clock, the engine lock and the commits.
  *

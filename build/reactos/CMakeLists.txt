@@ -1,5 +1,5 @@
-# WINUDF in a ReactOS source tree: copy src/*.c and src/*.h together with this
-# file into drivers/filesystems/winudf and add "add_subdirectory(winudf)" to
+# UDFWIN in a ReactOS source tree: copy src/*.c and src/*.h together with this
+# file into drivers/filesystems/udfwin and add "add_subdirectory(udfwin)" to
 # drivers/filesystems/CMakeLists.txt.
 
 list(APPEND SOURCE
@@ -33,8 +33,8 @@ list(APPEND SOURCE
     udnvol.c
     udnwrit.c)
 
-add_library(winudf MODULE ${SOURCE})
-set_module_type(winudf kernelmodedriver)
-target_compile_definitions(winudf PRIVATE UDF_KERNEL)
-add_importlibs(winudf ntoskrnl hal)
-add_cd_file(TARGET winudf DESTINATION reactos/system32/drivers NO_CAB FOR all)
+add_library(udfwin MODULE ${SOURCE})
+set_module_type(udfwin kernelmodedriver)
+target_compile_definitions(udfwin PRIVATE UDF_KERNEL)
+add_importlibs(udfwin ntoskrnl hal)
+add_cd_file(TARGET udfwin DESTINATION reactos/system32/drivers NO_CAB FOR all)

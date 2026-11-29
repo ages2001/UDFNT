@@ -1,5 +1,5 @@
 /*
- * WINUDF - drive letters for UDF partitions
+ * UDFWIN - drive letters for UDF partitions
  *
  * Windows gives drive letters only to partitions of the types it knows
  * (FAT, HPFS/NTFS...); a Linux partition (type 83h, or any other) gets
@@ -343,7 +343,7 @@ UdnLetterThread (
 
     UNREFERENCED_PARAMETER(Context);
 
-    /* Loaded at boot (WINUDF starting Windows from an ext volume), the
+    /* Loaded at boot (UDFWIN starting Windows from an ext volume), the
        system has not given out its own letters yet: wait for them, or ours
        would take the ones it means for its volumes */
     for (i = 0; i < 90; i++) {
@@ -373,7 +373,7 @@ UdnLetterThread (
  * HKLM\SYSTEM\MountedDevices as \DosDevices\X: = (disk signature + partition
  * byte offset). The I/O manager only replays this for partitions of a
  * recognized MBR type, so a Linux-type (83h) boot volume would get no
- * letter and the session manager dies (c000021a). WINUDF therefore claims the
+ * letter and the session manager dies (c000021a). UDFWIN therefore claims the
  * registry's letter for the volume itself, at mount, before the session
  * manager runs - which lets the boot volume keep the honest 83h type.
  */
@@ -488,9 +488,9 @@ UdnClaimRegistryLetter (
      * mount manager itself; claiming the recorded letter here as well would
      * give the one volume a second drive letter. This is what happens when
      * ReactOS boots from a UDF 2.50 volume: its mount manager already letters
-     * the mounted volume, so WINUDF must not add another (issue #20). Only an
+     * the mounted volume, so UDFWIN must not add another (issue #20). Only an
      * unrecognised type - a Linux (83h) boot volume, which the I/O manager
-     * would leave without any letter - still needs WINUDF to step in.
+     * would leave without any letter - still needs UDFWIN to step in.
      */
     if (IsRecognizedPartition(PartType)) {
         return;

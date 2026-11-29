@@ -1,5 +1,5 @@
 /*
- * WINUDF - IRP_MJ_CLEANUP, IRP_MJ_CLOSE, dismount and volume teardown
+ * UDFWIN - IRP_MJ_CLEANUP, IRP_MJ_CLOSE, dismount and volume teardown
  *
  * Cleanup of the last handle is where a file is deleted, extra
  * allocation is given back and the entry set gets the final sizes and
@@ -542,7 +542,7 @@ UdnCloseFcb (
 {
     if (Ccb == NULL) {
 
-        /* no internal streams in WINUDF */
+        /* no internal streams in UDFWIN */
         UNREFERENCED_PARAMETER(Fcb);
 
     } else {

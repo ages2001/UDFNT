@@ -1,4 +1,4 @@
-/* udfinit.c - WINUDF.EXE, transient part: options, DOS structures, CD drives of MSCDEX,
+/* udfinit.c - UDFWIN.EXE, transient part: options, DOS structures, CD drives of MSCDEX,
    disks of the BIOS and of WINDISK / WINUSB with their partitions (MBR, extended, GPT),
    drive letters, the block cache, INT 2Fh hook and TSR. Unloading (/U). Its code and data
    follow the resident part and are dropped when the program stays resident. */
@@ -106,7 +106,7 @@ static int dos_setup(void)
     di.minor = (u8)(r.ax >> 8);
     ver = (u16)((di.major << 8) | di.minor);
     if (ver < 0x030A) {
-        puts_("WINUDF needs DOS 3.10 or later\n");
+        puts_("UDFWIN needs DOS 3.10 or later\n");
         return -1;
     }
     r.ax = 0x5D06;
@@ -518,7 +518,7 @@ static void scan_cd(void)
 
 static void usage(void)
 {
-    puts_("Usage: WINUDF [/U] [/R] [/C:n] [/L:x] [/NOCD] [/NODISK] [/Q]\n"
+    puts_("Usage: UDFWIN [/U] [/R] [/C:n] [/L:x] [/NOCD] [/NODISK] [/Q]\n"
           "  /U       unload\n"
           "  /R       all volumes read-only\n"
           "  /C:n     n blocks of cache (4-32, default 8)\n"
@@ -581,13 +581,13 @@ static int unload(void)
     r.bx = 0;
     intx(0x2F, &r);
     if ((u8)r.ax != 0xFF || r.bx != 0x5544) {
-        puts_("WINUDF is not loaded\n");
+        puts_("UDFWIN is not loaded\n");
         return 1;
     }
     r.ax = 0xD601;
     intx(0x2F, &r);
     if (r.ax != 0) {
-        puts_("WINUDF cannot be unloaded: a program loaded after it hooked INT 2Fh or INT 21h\n"
+        puts_("UDFWIN cannot be unloaded: a program loaded after it hooked INT 2Fh or INT 21h\n"
               "and cannot be passed by (no IBM Interrupt Sharing Protocol header)\n");
         return 1;
     }
@@ -622,7 +622,7 @@ static int unload(void)
         intx(0x21, &q);
         dosfree(owner);
     }
-    puts_("WINUDF unloaded\n");
+    puts_("UDFWIN unloaded\n");
     return 0;
 }
 
@@ -630,7 +630,7 @@ int __cdecl dos_init(void)
 {
     struct rregs r;
     u16 bsmax = 2048, i;
-    puts_("WINUDF 1.2 - UDF 1.02-2.60 file system - DOS, Windows 1.x/2.x/3.x/95/98/ME\n");
+    puts_("UDFWIN 1.2 - UDF 1.02-2.60 file system - DOS, Windows 1.x/2.x/3.x/95/98/ME\n");
     if (args()) {
         usage();
         exitcode = 1;
@@ -647,7 +647,7 @@ int __cdecl dos_init(void)
     r.ax = 0x1600;
     intx(0x2F, &r);
     if ((u8)r.ax >= 4 && (u8)r.ax != 0x80 && (u8)r.ax != 0xFF) {
-        puts_("Windows 95/98/ME is running: it reads UDF volumes with WINUDF.VXD\n");
+        puts_("Windows 95/98/ME is running: it reads UDF volumes with UDFWIN.VXD\n");
         exitcode = 1;
         return 0;
     }
@@ -655,7 +655,7 @@ int __cdecl dos_init(void)
     r.bx = 0;
     intx(0x2F, &r);
     if ((u8)r.ax == 0xFF && r.bx == 0x5544) {
-        puts_("WINUDF is already loaded\n");
+        puts_("UDFWIN is already loaded\n");
         exitcode = 1;
         return 0;
     }
@@ -663,7 +663,7 @@ int __cdecl dos_init(void)
     udf_osclass = 1;
     /* a cache for the scan: the largest block size decides the size of the cache blocks */
     if (cache_setup(4096)) {
-        puts_("WINUDF: not enough memory\n");
+        puts_("UDFWIN: not enough memory\n");
         exitcode = 1;
         return 0;
     }
@@ -684,7 +684,7 @@ int __cdecl dos_init(void)
         u16 seg = FP_SEG(tmpbuf) - nslots * (4096 >> 4);
         dosfree(seg);
         if (cache_setup(bsmax)) {
-            puts_("WINUDF: not enough memory\n");
+            puts_("UDFWIN: not enough memory\n");
             exitcode = 1;
             return 0;
         }
@@ -696,7 +696,7 @@ int __cdecl dos_init(void)
         }
     }
     if (!nvols) {
-        puts_("No CD/DVD drives and no UDF volumes: WINUDF not loaded\n");
+        puts_("No CD/DVD drives and no UDF volumes: UDFWIN not loaded\n");
         exitcode = 1;
         return 0;
     }
@@ -710,7 +710,7 @@ int __cdecl dos_init(void)
         }
     }
     if (!opt_quiet) {
-        puts_("WINUDF resident, ");
+        puts_("UDFWIN resident, ");
         putdec((u32)ressize << 4);
         puts_(" bytes + ");
         putdec((u32)(nslots + 1) * bsmax);

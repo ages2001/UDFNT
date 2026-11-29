@@ -1,5 +1,5 @@
 /*
- * toolcrt.c - a tiny freestanding C runtime so the WINUDF tools link with
+ * toolcrt.c - a tiny freestanding C runtime so the UDFWIN tools link with
  * -nostdlib and run on Windows NT 3.1 (which ships CRTDLL, not msvcrt) without
  * any C-runtime DLL. It implements only what those two tools use. Build the
  * tool with:

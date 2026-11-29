@@ -1,5 +1,5 @@
 /*
- * WINUDF - IRP_MJ_READ
+ * UDFWIN - IRP_MJ_READ
  */
 
 #include "udn.h"

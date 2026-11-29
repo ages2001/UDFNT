@@ -1,4 +1,4 @@
-/* WINUDF - udfimg: the device the tools work on (see udfimg.c) */
+/* UDFWIN - udfimg: the device the tools work on (see udfimg.c) */
 #ifndef _UDFIMG_H_
 #define _UDFIMG_H_
 

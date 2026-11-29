@@ -1,4 +1,4 @@
-; udfdos.asm - WINUDF.EXE: start, INT 2Fh / INT 21h hooks and interrupt helpers of the DOS
+; udfdos.asm - UDFWIN.EXE: start, INT 2Fh / INT 21h hooks and interrupt helpers of the DOS
 ; UDF redirector (small model .EXE; the C code is in udfdos.c, udflfn.c and udfinit.c)
 ;
 ; DOS calls the network redirector through INT 2Fh AH=11h with its swappable data area
@@ -12,7 +12,7 @@
 ; _lfn, with the registers in _lr, on a stack of its own (_lfn may call DOS, which calls
 ; the redirector).
 ;
-; Both handlers start with an IBM Interrupt Sharing Protocol header, so WINUDF /U can
+; Both handlers start with an IBM Interrupt Sharing Protocol header, so UDFWIN /U can
 ; unhook them when other programs hooked the interrupts later (if they have one too).
 ;
 ; Memory: the resident code (_TEXT) comes first, then the code that only runs at the start
@@ -57,7 +57,7 @@ global _psp
 global _lfn_on
 global _ressize
 
-MPLEX   equ 0D6h                ; WINUDF API: AX=D600h install check, D601h request
+MPLEX   equ 0D6h                ; UDFWIN API: AX=D600h install check, D601h request
 
 ; IBM Interrupt Sharing Protocol header: the next handler in %1
 %macro IISP 2

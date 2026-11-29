@@ -1,5 +1,5 @@
 /*
- * WINUDF - structured exception handling
+ * UDFWIN - structured exception handling
  *
  * UdnTryCall(Body, Context) runs Body and catches what it raises, as an
  * __try/__except around it would. Visual C++ builds use __try/__except;

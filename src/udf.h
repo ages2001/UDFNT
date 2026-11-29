@@ -1,5 +1,5 @@
 /*
- * WINUDF - the on-disk format: ECMA-167 (3rd edition) as the OSTA Universal
+ * UDFWIN - the on-disk format: ECMA-167 (3rd edition) as the OSTA Universal
  * Disk Format profiles it, revisions 1.02, 1.50, 2.00, 2.01, 2.50 and 2.60.
  *
  * Structures are read and written through byte offsets (no packed structs),
@@ -356,7 +356,7 @@
 #define UDF_ID_VAT150           "*UDF Virtual Alloc Tbl"
 #define UDF_ID_NSR02            "+NSR02"
 #define UDF_ID_NSR03            "+NSR03"
-#define UDF_ID_IMPL             "*WINUDF"
+#define UDF_ID_IMPL             "*UDFWIN"
 #define UDF_CS0_INFO            "OSTA Compressed Unicode"
 
 #endif

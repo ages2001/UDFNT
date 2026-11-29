@@ -6,7 +6,7 @@
 set -e
 R=$(cd "$1" && pwd)
 D=$(cd "$(dirname "$0")/.." && pwd)
-W=${W:-/tmp/winudf-rosbuild}
+W=${W:-/tmp/udfwin-rosbuild}
 G=$W/gen
 mkdir -p $G/sdk/include/ddk $G/sdk/include/psdk $G/mc $W/obj
 gcc -O1 -o $W/hpp "$R/sdk/tools/hpp/hpp.c"

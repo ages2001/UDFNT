@@ -1,5 +1,5 @@
 /*
- * WINUDF - boot loader for Windows NT on a UDF volume (sectors 0-1 of the
+ * UDFWIN - boot loader for Windows NT on a UDF volume (sectors 0-1 of the
  * 32 KB UDF leaves unused at the start of a volume)
  *
  * The volume carries a FAT16 view of the files the NT loader needs (see
@@ -184,7 +184,7 @@ use_ext:        .byte   0
 dap:            .byte   16, 0
                 .word   0, 0, 0
                 .long   0, 0
-msg_disk:       .asciz  "\r\nWINUDF boot: disk read error"
+msg_disk:       .asciz  "\r\nUDFWIN boot: disk read error"
 msg_restart:    .asciz  "\r\nPress a key to restart\r\n"
 
         .org    510
@@ -322,11 +322,11 @@ remaining:      .long   0
 load_seg:       .word   0
 fat_cached:     .word   0
 ntldr_name:     .ascii  "NTLDR      "
-msg_missing:    .asciz  "\r\nWINUDF boot: NTLDR is missing"
-msg_badfs:      .asciz  "\r\nWINUDF boot: the boot files are damaged (run udfboot)"
-msg_big:        .asciz  "\r\nWINUDF boot: NTLDR is too large"
+msg_missing:    .asciz  "\r\nUDFWIN boot: NTLDR is missing"
+msg_badfs:      .asciz  "\r\nUDFWIN boot: the boot files are damaged (run udfboot)"
+msg_big:        .asciz  "\r\nUDFWIN boot: NTLDR is too large"
 
-        /* the Windows directory (udfboot writes it; WINUDF reads it to keep
+        /* the Windows directory (udfboot writes it; UDFWIN reads it to keep
            the view current) */
         .org    0x3F0
 windir:         .fill   16, 1, 0

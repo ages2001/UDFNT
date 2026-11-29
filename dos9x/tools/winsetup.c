@@ -12,9 +12,9 @@
  * adds DEVICE=...\Winxxx.SYS to CONFIG.SYS after the memory managers (WINUSB
  * after WINDISK) and, for WINUSB, sets up WINMOUSE.DRV and WINWHEEL.EXE in
  * SYSTEM.INI / WIN.INI; for WINAUDIO, WINSOUND.DRV in SYSTEM.INI [drivers] and the
- * "General MIDI" setup of the MIDI Mapper on the WIN synthesizer. WINUDF goes to
+ * "General MIDI" setup of the MIDI Mapper on the WIN synthesizer. UDFWIN goes to
  * AUTOEXEC.BAT after MSCDEX (DOS, Windows 1.x-3.x; DOSSTART.BAT for the MS-DOS mode of
- * Windows 95/98) and loads WINUDF.VXD in Windows 95/98/ME. The programs get a Program
+ * Windows 95/98) and loads UDFWIN.VXD in Windows 95/98/ME. The programs get a Program
  * Manager group (Windows 3.x) or a Start Menu group (Windows 95/98/ME). Every edited file is
  * saved first as *.WND, *.WNU or *.WNA.
  * The uninstaller reverses all of it. Both refuse to run inside Windows.
@@ -44,8 +44,8 @@
 #define INSTEXE  "INSTAUD.EXE"
 #define UNINEXE  "UNINAUD.EXE"
 #elif defined(WIN_UDF)
-#define PKG      "WINUDF"
-#define SYSFILE  "WINUDF.EXE"
+#define PKG      "UDFWIN"
+#define SYSFILE  "UDFWIN.EXE"
 #define OTHERSYS "WINDISK.SYS"
 #define BAKEXT   "WNF"
 #define INSTEXE  "INSTUDF.EXE"
@@ -104,7 +104,7 @@ static const struct { const char *name; int need, pkgs; } pkgfiles[] = {
     { "WINSOUND.DRV", 1, P_USB | P_AUD }, { "AUDTEST.EXE", 0, P_USB | P_AUD }, { "WINMIX.EXE", 0, P_USB | P_AUD },
     { "WINBEEP.DRV", 0, P_USB | P_AUD },
 #elif defined(WIN_UDF)
-    { "WINUDF.EXE", 1, P_UDF }, { "WINUDF.VXD", 0, P_UDF },
+    { "UDFWIN.EXE", 1, P_UDF }, { "UDFWIN.VXD", 0, P_UDF },
 #else
     { "WINDISK.SYS", 1, P_DISK }, { "WINDCORE.BIN", 1, P_DISK }, { "WINDISK.386", 1, P_DISK },
     { "WINCD.SYS", 0, P_DISK }, { "WINDISK.VXD", 0, P_DISK }, { "WINDISK.PDR", 0, P_DISK },
@@ -894,7 +894,7 @@ static const struct w9xfile w9xfiles[] = {
     { "WINAUDIO.VXD", 11 }, { "WINSOUND.DRV", 11 }, { "WINMIX.EXE", 11 }, { "AUDTEST.EXE", 11 },
     { "WINAUDIO.INF", 17 }, { "WINAUDM.INF", 17 },
 #elif defined(WIN_UDF)
-    { "WINUDF.VXD", 11 },
+    { "UDFWIN.VXD", 11 },
 #else
     { "WINDISK.VXD", 11 }, { "WINDISK.PDR", 12 }, { "WINDISK.INF", 17 }, { "WINDISKD.INF", 17 },
     { "WINDISKC.INF", 17 },
@@ -1085,7 +1085,7 @@ static int pkg_supports(const struct winst *w)
 #elif defined(WIN_AUDIO)
     return w->ver == WV_31 || (w->ver == WV_30 && w->mme) || IS9X(w);
 #elif defined(WIN_UDF)
-    return w->ver != 0;     /* 1.x-3.x: the DOS redirector; 95/98/ME: WINUDF.VXD */
+    return w->ver != 0;     /* 1.x-3.x: the DOS redirector; 95/98/ME: UDFWIN.VXD */
 #else
     /* disks: 3.x get FastDisk / *int13; 1.x/2.x are listed too and told the DOS driver covers them */
     return w->ver != 0;
@@ -3139,7 +3139,7 @@ static int device_is(const char *ln, const char *name)
 #define W4G "win4g.vxd"
 #define WDV "windisk.vxd"
 #define WUV "winusb.vxd"
-#define WFV "winudf.vxd"
+#define WFV "udfwin.vxd"
 #ifndef UNINST
 static void dev_install(TEXT *t, const char *name)
 {
@@ -3383,7 +3383,7 @@ static int w9x_install(const struct winst *w, const char *dir)
 #endif
 #ifdef WIN_UDF
     /* the file system driver is a static VxD; Windows 98/ME's own UDF.VXD (UDF 1.02, read
-       only) stays: WINUDF.VXD is asked first */
+       only) stays: UDFWIN.VXD is asked first */
     if (ini_edit(w->dir, "SYSTEM.INI", dev_install, WFV))
         return -1;
     printf("  UDF volumes of CD/DVD/BD drives and disks after the next start of Windows.\n");
@@ -3993,13 +3993,13 @@ static int windows_remove(const struct winst *w)
 #endif
 
 #ifdef WIN_UDF
-/* ---- WINUDF.EXE: in AUTOEXEC.BAT after MSCDEX (it reads the CD/DVD drives of MSCDEX) and
+/* ---- UDFWIN.EXE: in AUTOEXEC.BAT after MSCDEX (it reads the CD/DVD drives of MSCDEX) and
    before Windows starts, LASTDRIVE=Z in CONFIG.SYS for the drive letters of the UDF
    volumes. MS-DOS 7 (Windows 95/98): the DOSSTART.BAT of the MS-DOS mode instead, Windows
-   itself has WINUDF.VXD. */
+   itself has UDFWIN.VXD. */
 
 #ifndef UNINST
-/* the place for the WINUDF line: after the last MSCDEX line, else before the line that
+/* the place for the UDFWIN line: after the last MSCDEX line, else before the line that
    starts Windows, else the end */
 static int udf_at(TEXT *t)
 {
@@ -4023,7 +4023,7 @@ static int bat_install(const char *bat, const char *dir, const char *opts, int c
         return r < 0 ? -1 : 0;
     }
     for (i = 0; i < t->n;)
-        if (is_cmd(t->l[i], "WINUDF")) t_del(t, i);
+        if (is_cmd(t->l[i], "UDFWIN")) t_del(t, i);
         else i++;
     sprintf(line, "%s\\" SYSFILE "%s%s", dir, opts && *opts ? " " : "", opts ? opts : "");
     t_ins(t, udf_at(t), line);
@@ -4040,7 +4040,7 @@ static int udf_dos_install(const char *dir, const char *opts)
     FILE *fp;
     int i, r;
     if (win9x_installed()) {
-        printf("Windows 95/98/ME: " SYSFILE " goes to DOSSTART.BAT (MS-DOS mode), Windows gets WINUDF.VXD\n");
+        printf("Windows 95/98/ME: " SYSFILE " goes to DOSSTART.BAT (MS-DOS mode), Windows gets UDFWIN.VXD\n");
         return 0;
     }
     sprintf(f, "%c:\\AUTOEXEC.BAT", bootdrv);
@@ -4079,11 +4079,11 @@ static int windows_install(const struct winst *w, const char *dir)
         }
         return 0;
     }
-    printf("  the UDF drives of WINUDF.EXE (AUTOEXEC.BAT) are there in %s too\n", win_name(w));
+    printf("  the UDF drives of UDFWIN.EXE (AUTOEXEC.BAT) are there in %s too\n", win_name(w));
     return 0;
 }
 #else
-/* removes the WINUDF lines of a batch file; its directory into dir */
+/* removes the UDFWIN lines of a batch file; its directory into dir */
 static int bat_remove(const char *bat, char *dir)
 {
     TEXT *t = t_new();
@@ -4094,7 +4094,7 @@ static int bat_remove(const char *bat, char *dir)
         return 0;
     }
     for (i = 0; i < t->n;) {
-        if (is_cmd(t->l[i], "WINUDF")) {
+        if (is_cmd(t->l[i], "UDFWIN")) {
             printf("  %s: removing: %s\n", bat, t->l[i]);
             if (dir && !dir[0]) {
                 cmd_word(t->l[i], tok);
@@ -4187,7 +4187,7 @@ static void usage(void)
            "  /DOSONLY   only the DOS driver (Sound Blaster emulation in DOS and MS-DOS mode):\n"
            "             Windows keeps its own driver for the sound card (WINAUDIO.SYS /NOVXD)\n"
 #elif defined(WIN_UDF)
-           "  /NOWIN     do not set up WINUDF.VXD and the groups of Windows\n"
+           "  /NOWIN     do not set up UDFWIN.VXD and the groups of Windows\n"
 #endif
 #if defined(WIN_UDF)
 #elif defined(WIN_USB) || defined(WIN_AUDIO)
@@ -4444,7 +4444,7 @@ static int del_later(const char *path)
 static int uninstall(int argc, char **argv)
 {
     char dir[PMAX] = "", own[PMAX], win[PMAX] = "", f[PMAX], cfg[PMAX];
-    static const char *const syss[] = { "WINDISK.SYS", "WINUSB.SYS", "WINAUDIO.SYS", "WINUDF.EXE" };
+    static const char *const syss[] = { "WINDISK.SYS", "WINUSB.SYS", "WINAUDIO.SYS", "UDFWIN.EXE" };
     int i, keep = 0, n = 0, kept = 0, inwin, others = 0;
 
     bootdrv = boot_drive();
