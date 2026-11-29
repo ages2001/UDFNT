@@ -307,7 +307,7 @@ UdnShortFree (
     Dir->ShortMap = NULL;
 }
 
-/* The map of Dir, read from the directory when there is none; Vcb->ShortMutex held */
+/* The map of Dir, read from the directory when there is none; Vcb->ShortResource held */
 static PUDN_SHORT_MAP
 UdnShortMap (
     PUDN_VCB Vcb,
@@ -394,7 +394,7 @@ UdnShortAdd (
     )
 {
     PUDN_SHORT_MAP M;
-    (VOID)KeWaitForSingleObject(&Vcb->ShortMutex, Executive, KernelMode, FALSE, NULL);
+    (VOID)ExAcquireResourceExclusiveLite(&Vcb->ShortResource, TRUE);
     M = (PUDN_SHORT_MAP)Dir->ShortMap;
     if (M != NULL && UdnFindLong(M, Name, Length) == NULL) {
         PUDN_SHORT S = UdnNewShort(M, Name, Length);
@@ -404,7 +404,7 @@ UdnShortAdd (
             UdnAssign(M, S, FALSE);
         }
     }
-    KeReleaseMutex(&Vcb->ShortMutex, FALSE);
+    UdnRelease(&Vcb->ShortResource);
 }
 
 VOID
@@ -416,7 +416,7 @@ UdnShortRemove (
     )
 {
     PUDN_SHORT_MAP M;
-    (VOID)KeWaitForSingleObject(&Vcb->ShortMutex, Executive, KernelMode, FALSE, NULL);
+    (VOID)ExAcquireResourceExclusiveLite(&Vcb->ShortResource, TRUE);
     M = (PUDN_SHORT_MAP)Dir->ShortMap;
     if (M != NULL) {
         ULONG H = UdnBytesHash(Name, Length);
@@ -442,7 +442,7 @@ UdnShortRemove (
             ExFreePool(S);
         }
     }
-    KeReleaseMutex(&Vcb->ShortMutex, FALSE);
+    UdnRelease(&Vcb->ShortResource);
 }
 
 /*
@@ -466,10 +466,10 @@ UdnShortNameOf (
     if (!UdnData.ShortNames || Dir == NULL || !UdnIsDcb(Dir)) {
         return STATUS_SUCCESS;
     }
-    (VOID)KeWaitForSingleObject(&Vcb->ShortMutex, Executive, KernelMode, FALSE, NULL);
+    (VOID)ExAcquireResourceExclusiveLite(&Vcb->ShortResource, TRUE);
     M = UdnShortMap(Vcb, Dir);
     if (M == NULL) {
-        KeReleaseMutex(&Vcb->ShortMutex, FALSE);
+        UdnRelease(&Vcb->ShortResource);
         return STATUS_INSUFFICIENT_RESOURCES;
     }
     S = UdnFindLong(M, Name, Length);
@@ -482,7 +482,7 @@ UdnShortNameOf (
         for (i = 0; i < S->ShortLength; i++) Short[i] = (WCHAR)(UCHAR)S->Short[i];
         *Chars = S->ShortLength;
     }
-    KeReleaseMutex(&Vcb->ShortMutex, FALSE);
+    UdnRelease(&Vcb->ShortResource);
     return STATUS_SUCCESS;
 }
 
@@ -511,7 +511,7 @@ UdnShortLookup (
     if (Tilde == 0) {
         return FALSE;                   /* every generated name has a ~ */
     }
-    (VOID)KeWaitForSingleObject(&Vcb->ShortMutex, Executive, KernelMode, FALSE, NULL);
+    (VOID)ExAcquireResourceExclusiveLite(&Vcb->ShortResource, TRUE);
     M = UdnShortMap(Vcb, Dir);
     if (M != NULL) {
         S = UdnFindShort(M, Upper, UdnLength(Upper));
@@ -522,7 +522,7 @@ UdnShortLookup (
             Found = TRUE;
         }
     }
-    KeReleaseMutex(&Vcb->ShortMutex, FALSE);
+    UdnRelease(&Vcb->ShortResource);
     return Found;
 }
 

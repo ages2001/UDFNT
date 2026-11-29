@@ -508,7 +508,7 @@ typedef struct _UDN_FCB {
     ULONG       RunCount;
 
     PUDN_NAME_INDEX NameIndex;      /* directories */
-    PVOID       ShortMap;           /* directories: 8.3 names (udnshort.c; under Vcb->ShortMutex) */
+    PVOID       ShortMap;           /* directories: 8.3 names (udnshort.c; under Vcb->ShortResource) */
 
     /* the name a pending delete removes (the handle that asked for it:
        with hard links that is not necessarily the FCB's own name) */
@@ -600,7 +600,8 @@ struct _UDN_VCB {
     PNOTIFY_SYNC NotifySync;
     LIST_ENTRY  DirNotifyList;
 
-    KMUTEX      ShortMutex;         /* the directories' 8.3 name maps */
+    ERESOURCE   ShortResource;      /* the directories' 8.3 name maps */
+    UCHAR       ShortResourcePad[UDN_ERESOURCE_PAD];
 };
 
 #define VCB_STATE_MOUNTED           0x0001

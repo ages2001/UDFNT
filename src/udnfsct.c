@@ -354,7 +354,7 @@ UdnMountVolume (
         Resources = TRUE;
         InitializeListHead(&Vcb->FcbList);
         InitializeListHead(&Vcb->DirNotifyList);
-        KeInitializeMutex(&Vcb->ShortMutex, 0);
+        ExInitializeResourceLite(&Vcb->ShortResource);
         InitializeListHead(&Vcb->VcbLinks);
         FsRtlNotifyInitializeSync(&Vcb->NotifySync);
         UdnMetaInitialize(Vcb);
@@ -459,6 +459,7 @@ UdnMountVolume (
                 FsRtlNotifyUninitializeSync(&Vcb->NotifySync);
                 if (Resources) {
                     ExDeleteResourceLite(&Vcb->EngineResource);
+                    ExDeleteResourceLite(&Vcb->ShortResource);
                     ExDeleteResourceLite(&Vcb->Resource);
                 }
             }

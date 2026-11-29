@@ -273,6 +273,7 @@ UdnDeleteVcb (
     }
 
     ExDeleteResourceLite(&Vcb->EngineResource);
+    ExDeleteResourceLite(&Vcb->ShortResource);
     ExDeleteResourceLite(&Vcb->Resource);
 
     ObDereferenceObject(Vcb->TargetDeviceObject);
