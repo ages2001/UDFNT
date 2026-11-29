@@ -630,7 +630,7 @@ int __cdecl dos_init(void)
 {
     struct rregs r;
     u16 bsmax = 2048, i;
-    puts_("UDFWIN 1.2 - UDF 1.02-2.60 file system - DOS, Windows 1.x/2.x/3.x/95/98/ME\n");
+    puts_("UDFWIN 1.4 - UDF 1.02-2.60 file system - DOS, Windows 1.x/2.x/3.x/95/98/ME\n");
     if (args()) {
         usage();
         exitcode = 1;
