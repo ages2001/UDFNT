@@ -349,7 +349,7 @@ static struct wvol *vols;
 static struct ilb ilb;
 static struct drp drp = {
     { 'X', 'X', 'X', 'X', 'X', 'X', 'X', 'X' }, DRP_FSD, 0, 0,
-    { 'W', 'I', 'N', 'U', 'D', 'F', ' ', 'F', 'S', 'D', ' ', ' ', ' ', ' ', ' ', ' ' },
+    { 'U', 'D', 'F', 'W', 'I', 'N', ' ', 'F', 'S', 'D', ' ', ' ', ' ', ' ', ' ', ' ' },
     1, 0, 0xFF, 0, 0, 0, { 0, 0 }, 0
 };
 static u8 *bounce;              /* device transfers (locked memory) */
