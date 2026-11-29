@@ -641,8 +641,8 @@ UdnPrepareEdge (
  * from StartingVbo of Fcb. Reads return zeros from ValidData on and in
  * holes; writes give holes their blocks.
  */
-NTSTATUS
-UdnNonCachedIo (
+static NTSTATUS
+UdnNonCachedIoWork (
     PUDN_IRP_CONTEXT Ctx,
     PUDN_FCB Fcb,
     UCHAR MajorFunction,
@@ -798,6 +798,57 @@ UdnNonCachedIo (
         RtlZeroMemory(Buffer + ZeroOffset, ByteCount - ZeroOffset);
     }
 
+    return Status;
+}
+
+/*
+ * The non-cached transfer works from Irp->MdlAddress. A paging read or write
+ * usually carries its MDL, but some do not: ReactOS builds an image section
+ * (MmCreateImageSection -> MiSimpleRead) with a system buffer and no MDL, and
+ * reached UdnTransferRun with a NULL master MDL (a null dereference / BSOD).
+ * Build a temporary MDL over the buffer, run the transfer, then free it and
+ * leave Irp->MdlAddress as it was, so the caller's IRP is untouched.
+ */
+NTSTATUS
+UdnNonCachedIo (
+    PUDN_IRP_CONTEXT Ctx,
+    PUDN_FCB Fcb,
+    UCHAR MajorFunction,
+    LONGLONG StartingVbo,
+    ULONG ByteCount,
+    LONGLONG ValidData
+    )
+{
+    PIRP Irp = Ctx->Irp;
+    PMDL Mdl;
+    UDN_PROBE Probe;
+    NTSTATUS Status, Code;
+
+    if (Irp->MdlAddress != NULL) {
+        return UdnNonCachedIoWork(Ctx, Fcb, MajorFunction, StartingVbo, ByteCount, ValidData);
+    }
+    if (Irp->UserBuffer == NULL) {
+        return STATUS_INVALID_USER_BUFFER;
+    }
+
+    Mdl = IoAllocateMdl(Irp->UserBuffer, ByteCount, FALSE, FALSE, NULL);
+    if (Mdl == NULL) {
+        return STATUS_INSUFFICIENT_RESOURCES;
+    }
+    Probe.Mdl = Mdl;
+    Probe.Mode = Irp->RequestorMode;
+    Probe.Operation = (MajorFunction == IRP_MJ_READ) ? IoWriteAccess : IoReadAccess;
+    Code = UdnTryCall(UdnProbeBody, &Probe, FALSE);
+    if (!NT_SUCCESS(Code)) {
+        IoFreeMdl(Mdl);
+        return UdnExceptionStatus(Code);
+    }
+
+    Irp->MdlAddress = Mdl;
+    Status = UdnNonCachedIoWork(Ctx, Fcb, MajorFunction, StartingVbo, ByteCount, ValidData);
+    Irp->MdlAddress = NULL;
+    MmUnlockPages(Mdl);
+    IoFreeMdl(Mdl);
     return Status;
 }
 

@@ -1119,6 +1119,161 @@ UdnPrivateRequest (
     return Status;
 }
 
+/*
+ * FSCTL_GET_RETRIEVAL_POINTERS - report where a file's data sits on the
+ * volume as (NextVcn, Lcn) runs. ReactOS' text-mode setup reads this to find
+ * the boot file's blocks so it can patch the boot sector. A "cluster" here is
+ * one UDF block, so an Lcn is an absolute volume block (what the engine's map
+ * returns) and a hole is reported as Lcn -1.
+ *
+ * METHOD_NEITHER: the input (a STARTING_VCN_INPUT_BUFFER) is Type3InputBuffer
+ * and the output (a RETRIEVAL_POINTERS_BUFFER) is Irp->UserBuffer, both raw
+ * user pointers - UdnSafeCopy guards every access against a bad address. When
+ * the runs do not all fit, as many as fit are returned with
+ * STATUS_BUFFER_OVERFLOW and the caller resumes from the last NextVcn.
+ */
+#ifndef FSCTL_GET_RETRIEVAL_POINTERS
+#define FSCTL_GET_RETRIEVAL_POINTERS \
+    CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 28, METHOD_NEITHER, FILE_ANY_ACCESS)
+#endif
+
+typedef struct _UDN_RP_INPUT {
+    LARGE_INTEGER StartingVcn;
+} UDN_RP_INPUT;
+
+typedef struct _UDN_RP_EXTENT {
+    LARGE_INTEGER NextVcn;
+    LARGE_INTEGER Lcn;
+} UDN_RP_EXTENT;
+
+typedef struct _UDN_RP_OUTPUT {
+    ULONG ExtentCount;
+    LARGE_INTEGER StartingVcn;
+    UDN_RP_EXTENT Extents[1];
+} UDN_RP_OUTPUT, *PUDN_RP_OUTPUT;
+
+static NTSTATUS
+UdnGetRetrievalPointers (
+    PUDN_IRP_CONTEXT Ctx
+    )
+{
+    PUDN_VCB Vcb = Ctx->Vcb;
+    PIRP Irp = Ctx->Irp;
+    PIO_STACK_LOCATION IrpSp = Ctx->IrpSp;
+    PFILE_OBJECT FileObject = IrpSp->FileObject;
+    PUDN_FCB Fcb = (FileObject != NULL) ? (PUDN_FCB)FileObject->FsContext : NULL;
+    ULONG InLength = UdnXSp(IrpSp)->Parameters.FileSystemControl.InputBufferLength;
+    ULONG OutLength = UdnXSp(IrpSp)->Parameters.FileSystemControl.OutputBufferLength;
+    PVOID InBuffer = UdnXSp(IrpSp)->Parameters.FileSystemControl.Type3InputBuffer;
+    PUDN_RP_OUTPUT OutBuffer = (PUDN_RP_OUTPUT)Irp->UserBuffer;
+    UDN_RP_OUTPUT Head;
+    UDN_RP_INPUT In;
+    ULONGLONG Vcn, FileBlocks;
+    ULONG Shift, MaxExtents, Count, ExtentOffset;
+    NTSTATUS Status = STATUS_SUCCESS;
+    BOOLEAN FcbAcquired = FALSE, Engine = FALSE;
+
+    if (Fcb == NULL || UdnIsVfcb(Fcb)) {
+        return STATUS_INVALID_PARAMETER;
+    }
+    if (InBuffer == NULL || InLength < sizeof(UDN_RP_INPUT)) {
+        return STATUS_INVALID_PARAMETER;
+    }
+    ExtentOffset = FIELD_OFFSET(UDN_RP_OUTPUT, Extents);
+    if (OutBuffer == NULL || OutLength < ExtentOffset + sizeof(UDN_RP_EXTENT)) {
+        return STATUS_BUFFER_TOO_SMALL;
+    }
+
+    Status = UdnSafeCopy(&In, InBuffer, sizeof(In));
+    if (!NT_SUCCESS(Status)) {
+        return Status;
+    }
+    if (In.StartingVcn.QuadPart < 0) {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    MaxExtents = (OutLength - ExtentOffset) / sizeof(UDN_RP_EXTENT);
+    Count = 0;
+
+    (VOID)ExAcquireResourceExclusiveLite(&Vcb->Resource, TRUE);
+
+    __try {
+
+        Status = UdnVerifyVcb(Ctx, Vcb);
+        if (!NT_SUCCESS(Status)) {
+            __leave;
+        }
+
+        (VOID)ExAcquireResourceSharedLite(&Fcb->Resource, TRUE);
+        FcbAcquired = TRUE;
+
+        Shift = Vcb->Vol.BlockShift;
+        UdnEngineEnter(Vcb);
+        Engine = TRUE;
+
+        FileBlocks = (UfxInodeSize(&Vcb->Vol, &Fcb->Inode) + Vcb->Vol.BlockSize - 1) >> Shift;
+        Vcn = (ULONGLONG)In.StartingVcn.QuadPart;
+
+        /* A start at or past the last block has no more runs to report. */
+        if (FileBlocks != 0 && Vcn >= FileBlocks) {
+            Status = STATUS_END_OF_FILE;
+            __leave;
+        }
+
+        while (Vcn < FileBlocks && Count < MaxExtents) {
+            ULONGLONG Disk = 0;
+            ULONG Run = 0;
+            UDN_RP_EXTENT Ext;
+            Status = UfxMapFileBlock(&Vcb->Vol, Fcb->Ino, &Fcb->Inode, Vcn, &Disk, &Run);
+            if (Status == UFX_NOT_SUPPORTED) {
+                /* Resident (inline) file: its data is in the inode, not in
+                 * numbered blocks, so there are no retrieval pointers. */
+                Status = STATUS_INVALID_PARAMETER;
+                __leave;
+            }
+            if (!NT_SUCCESS(Status)) {
+                __leave;
+            }
+            if (Run == 0) {
+                Run = 1;
+            }
+            if (Vcn + Run > FileBlocks) {
+                Run = (ULONG)(FileBlocks - Vcn);
+            }
+            Vcn += Run;
+            Ext.NextVcn.QuadPart = (LONGLONG)Vcn;
+            Ext.Lcn.QuadPart = Disk ? (LONGLONG)Disk : -1;  /* a hole -> -1 */
+            Status = UdnSafeCopy(&OutBuffer->Extents[Count], &Ext, sizeof(Ext));
+            if (!NT_SUCCESS(Status)) {
+                __leave;
+            }
+            Count++;
+        }
+
+        Head.ExtentCount = Count;
+        Head.StartingVcn = In.StartingVcn;
+        Status = UdnSafeCopy(OutBuffer, &Head, ExtentOffset);
+        if (!NT_SUCCESS(Status)) {
+            __leave;
+        }
+
+        Irp->IoStatus.Information = ExtentOffset + Count * sizeof(UDN_RP_EXTENT);
+        Status = (Vcn < FileBlocks) ? STATUS_BUFFER_OVERFLOW : STATUS_SUCCESS;
+
+    } __finally {
+
+        if (Engine) {
+            UdnRelease(&Vcb->EngineResource);
+        }
+        if (FcbAcquired) {
+            UdnRelease(&Fcb->Resource);
+        }
+        UdnRelease(&Vcb->Resource);
+    }
+
+    return Status;
+}
+
 NTSTATUS
 UdnUserFsRequest (
     PUDN_IRP_CONTEXT Ctx
@@ -1127,6 +1282,9 @@ UdnUserFsRequest (
     ULONG Code = UdnXSp(Ctx->IrpSp)->Parameters.FileSystemControl.FsControlCode;
 
     switch (Code) {
+
+    case FSCTL_GET_RETRIEVAL_POINTERS:
+        return UdnGetRetrievalPointers(Ctx);
 
     case FSCTL_LOCK_VOLUME:
         return UdnLockVolume(Ctx);

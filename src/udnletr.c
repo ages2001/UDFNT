@@ -413,6 +413,7 @@ UdnClaimRegistryLetter (
 {
     ULONG Disk = 0, Part = 0, Signature = 0, Used, i;
     BOOLEAN Active = FALSE, Found = FALSE;
+    UCHAR PartType = 0;
     WCHAR Owner, Letter = 0;
     WCHAR Target[64];
     UNICODE_STRING KeyName, ValueName;
@@ -469,6 +470,7 @@ UdnClaimRegistryLetter (
                 if (P->StartingOffset.QuadPart == StartingOffset) {
                     Disk = d; Part = Number; Active = (BOOLEAN)(P->BootIndicator != 0);
                     Signature = Layout->Signature;
+                    PartType = P->PartitionType;
                     Found = TRUE;
                     break;
                 }
@@ -478,6 +480,19 @@ UdnClaimRegistryLetter (
         ExFreePool(Layout);
     }
     if (!Found || Part == 0) {
+        return;
+    }
+
+    /*
+     * A partition whose MBR type the system recognises is lettered by the
+     * mount manager itself; claiming the recorded letter here as well would
+     * give the one volume a second drive letter. This is what happens when
+     * ReactOS boots from a UDF 2.50 volume: its mount manager already letters
+     * the mounted volume, so WINUDF must not add another (issue #20). Only an
+     * unrecognised type - a Linux (83h) boot volume, which the I/O manager
+     * would leave without any letter - still needs WINUDF to step in.
+     */
+    if (IsRecognizedPartition(PartType)) {
         return;
     }
 

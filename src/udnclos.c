@@ -252,9 +252,13 @@ UdnDeleteVcb (
         Fcb = CONTAINING_RECORD(Vcb->FcbList.Flink, UDN_FCB, FcbLinks);
         UdnDeleteFcb(Fcb);
     }
+    /* the root directory was on the list (freed above): do not reach it again */
+    Vcb->RootDcb = NULL;
 
     if (Vcb->VolumeFcb != NULL) {
-        UdnDeleteFcb(Vcb->VolumeFcb);
+        PUDN_FCB Vfcb = Vcb->VolumeFcb;
+        Vcb->VolumeFcb = NULL;          /* clear before freeing: never delete it twice */
+        UdnDeleteFcb(Vfcb);
     }
 
     UdnCommitTimerStop(Vcb);
