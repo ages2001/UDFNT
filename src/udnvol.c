@@ -67,6 +67,7 @@ UdnCommonQueryVolumeInformation (
     ULONGLONG Total = 0, Free = 0, Available = 0;
     ULONG Used = 0;
     const WCHAR *Name;
+    UNICODE_STRING FsName;
     NTSTATUS Status = STATUS_SUCCESS;
 
     (VOID)ExAcquireResourceSharedLite(&Vcb->Resource, TRUE);
@@ -153,10 +154,11 @@ UdnCommonQueryVolumeInformation (
             }
             Attribute->MaximumComponentNameLength = UDN_MAX_NAME;
             Name = UdnFsName(Vcb);
-            Attribute->FileSystemNameLength = 5 * sizeof(WCHAR);
+            RtlInitUnicodeString(&FsName, Name);        /* .Length is the byte count, no NUL */
+            Attribute->FileSystemNameLength = FsName.Length;
 
             Status = UdnCopyString(Attribute->FileSystemName, Length - Base, Name,
-                                    5 * sizeof(WCHAR), &Copied);
+                                    FsName.Length, &Copied);
             Used = Base + Copied;
             break;
 
